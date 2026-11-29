@@ -58,35 +58,24 @@ function renderCard(symbol){var old=document.querySelector('[data-symbol="'+symb
 function render(){var q=el("search").value.trim().toLowerCase(),items=Object.keys(markets).map(function(k){return markets[k]}).filter(function(m){return (m.symbol+" "+m.name).toLowerCase().indexOf(q)>=0});items.sort(function(a,b){return sortBySymbol?a.symbol.localeCompare(b.symbol):(b.ticks.length-a.ticks.length||a.symbol.localeCompare(b.symbol))});el("marketGrid").innerHTML=items.length?items.map(card).join(""):'<div class="empty">No markets match your search.</div>';summary()}
 
 function runAnalysis(){
- var panel=el("analysisResult"),windows=[50,200,500,1000],baseline=.10,candidates=[];
+ var panel=el("analysisResult"),selectedSize=analysisWindow,candidates=[],baseline=.10;
  function evaluate(m,d){
-  var rows=m.ticks.slice(-LIMIT).filter(function(t){return Number.isInteger(t.digit)&&t.digit>=0&&t.digit<=9});
-  if(rows.length<50)return null;
-  var checks=windows.map(function(n){
-   var sample=rows.slice(-n),hits=sample.filter(function(t){return t.digit===d}).length;
-   return {window:n,total:sample.length,hits:hits,rate:sample.length?hits/sample.length:null,dev:sample.length?hits/sample.length-baseline:null};
-  }).filter(function(x){return x.total>=50&&x.rate!==null});
-  if(checks.length<2)return null;
-  var signs=checks.map(function(x){return Math.sign(x.dev)}).filter(Boolean),same=signs.length>0&&signs.every(function(s){return s===signs[0]});
-  var avg=checks.reduce(function(a,x){return a+x.dev},0)/checks.length;
-  var variance=checks.reduce(function(a,x){return a+Math.pow(x.dev-avg,2)},0)/checks.length;
-  var stability=1/(1+Math.sqrt(variance)/(Math.abs(avg)+.005));
-  var consistency=signs.length/checks.length;
-  var largest=checks[checks.length-1],z=largest.total?Math.abs(largest.rate-baseline)/Math.sqrt(baseline*(1-baseline)/largest.total):0;
-  var score=Math.abs(avg)*consistency*stability*(.5+Math.min(z,3)/6);
-  return {market:m,digit:d,checks:checks,averageDeviation:avg,consistent:same,consistency:consistency,stability:stability,z:z,score:score};
+  var rows=m.ticks.slice(-selectedSize).filter(function(t){return Number.isInteger(t.digit)&&t.digit>=0&&t.digit<=9});
+  if(rows.length<Math.min(50,selectedSize))return null;
+  var hits=rows.filter(function(t){return t.digit===d}).length,rate=hits/rows.length,dev=rate-baseline;
+  var chunkCount=Math.min(4,Math.max(2,Math.floor(rows.length/25))),chunkSize=Math.ceil(rows.length/chunkCount),chunks=[];
+  for(var i=0;i<rows.length;i+=chunkSize){var part=rows.slice(i,i+chunkSize);if(!part.length)continue;var ph=part.filter(function(t){return t.digit===d}).length,pr=ph/part.length;chunks.push({n:part.length,h:ph,rate:pr,dev:pr-baseline})}
+  var signs=chunks.map(function(x){return Math.sign(x.dev)}).filter(Boolean),directionAgreement=signs.length?signs.filter(function(s){return s===Math.sign(dev)}).length/signs.length:0;
+  var avgChunkDev=chunks.reduce(function(a,x){return a+x.dev},0)/chunks.length,variance=chunks.reduce(function(a,x){return a+Math.pow(x.dev-avgChunkDev,2)},0)/chunks.length,stability=1/(1+Math.sqrt(variance)/(Math.abs(avgChunkDev)+.01));
+  var score=Math.abs(dev)*directionAgreement*stability;
+  return {market:m,digit:d,rows:rows,hits:hits,rate:rate,dev:dev,chunks:chunks,directionAgreement:directionAgreement,stable:directionAgreement===1&&signs.length===chunks.length,score:score};
  }
  Object.keys(markets).forEach(function(k){var m=markets[k];for(var d=0;d<=9;d++){var c=evaluate(m,d);if(c)candidates.push(c)}});
- if(!candidates.length){panel.className="analysis-result show";panel.innerHTML='<div class="result-kicker">Digit consistency scan</div><div class="result-main"><div class="result-market">Waiting for enough ticks</div></div><div class="result-note">Need at least 50 valid ticks in a market before it can be evaluated.</div>';return}
- candidates.sort(function(a,b){
-  if(a.consistent!==b.consistent)return a.consistent?-1:1;
-  if(b.consistency!==a.consistency)return b.consistency-a.consistency;
-  return b.score-a.score;
- });
- var best=candidates[0],direction=best.averageDeviation>=0?"above":"below",periodText=best.checks.map(function(c){return c.window}).join("/");
- var details=best.checks.map(function(c){var dev=c.dev*100;return '<div class="analysis-row"><span>Last '+c.window+' ticks</span><b>'+c.hits+'/'+c.total+' · '+(c.rate*100).toFixed(1)+'% <small>'+ (dev>=0?"+":"")+dev.toFixed(1)+' pp vs 10%</small></b></div>'}).join("");
- var consistencyLabel=best.consistent?"Same deviation direction across all checked periods":(Math.round(best.consistency*100)+"% direction agreement · mixed periods");
- var html='<div class="result-kicker">TOP DIGIT CONSISTENCY FINDING · ONE MARKET</div><div class="result-main"><div><div class="result-market">'+escapeHtml(best.market.name)+' <span style="color:var(--muted);font-size:12px">('+escapeHtml(best.market.symbol)+')</span></div><div class="analysis-condition">Selected digit: <span style="font-size:20px;color:#fff">'+best.digit+'</span> · Historical frequency '+(best.checks[best.checks.length-1].rate*100).toFixed(1)+'%</div></div><div class="result-percent" style="color:'+(best.averageDeviation>=0?'var(--green)':'var(--red)')+'">'+(best.averageDeviation>=0?"+":"")+(best.averageDeviation*100).toFixed(1)+' pp</div></div><div class="result-note">Digit '+best.digit+' occurred '+direction+' its 10% theoretical baseline on average across the evaluated periods. This is a historical consistency ranking, not a forecast or trading signal.</div><section class="analysis-section"><h4>Consistency across sample periods</h4>'+details+'<div class="analysis-hint">'+consistencyLabel+'. The scanner ranks candidates by direction agreement, deviation stability and sample strength. A deviation can still be random and does not imply the digit is more likely on the next tick.</div></section>';
+ if(!candidates.length){panel.className="analysis-result show";panel.innerHTML='<div class="result-kicker">Digit consistency scan</div><div class="result-main"><div class="result-market">Waiting for selected sample</div></div><div class="result-note">Need at least 50 valid ticks (or the selected sample size if smaller) in a market.</div>';return}
+ candidates.sort(function(a,b){if(a.stable!==b.stable)return a.stable?-1:1;if(b.directionAgreement!==a.directionAgreement)return b.directionAgreement-a.directionAgreement;return b.score-a.score});
+ var best=candidates[0],chunkHtml=best.chunks.map(function(c,i){var pp=c.dev*100;return '<div class="analysis-row"><span>Segment '+(i+1)+' · '+c.n+' ticks</span><b>'+c.h+'/'+c.n+' digit '+best.digit+' · '+(c.rate*100).toFixed(1)+'% <small>'+(pp>=0?"+":"")+pp.toFixed(1)+' pp vs 10%</small></b></div>'}).join("");
+ var status=best.stable?"Deviation direction consistent in all segments":"Direction agreement "+Math.round(best.directionAgreement*100)+"% within selected sample";
+ var html='<div class="result-kicker">TOP DIGIT CONSISTENCY FINDING · SELECTED SAMPLE ONLY</div><div class="result-main"><div><div class="result-market">'+escapeHtml(best.market.name)+' <span style="color:var(--muted);font-size:12px">('+escapeHtml(best.market.symbol)+')</span></div><div class="analysis-condition">Selected digit: <span style="font-size:20px;color:#fff">'+best.digit+'</span> · '+best.hits+'/'+best.rows.length+' in selected ticks</div></div><div class="result-percent" style="color:'+(best.dev>=0?'var(--green)':'var(--red)')+'">'+(best.dev>=0?"+":"")+(best.dev*100).toFixed(1)+' pp</div></div><div class="result-note">Analysis sample is strictly the latest '+selectedSize+' ticks (or the valid ticks available within that selected sample). The scanner does not use ticks outside this sample. Digit '+best.digit+' frequency: '+(best.rate*100).toFixed(1)+'% vs 10% theoretical baseline. Historical finding only; not a forecast.</div><section class="analysis-section"><h4>Consistency within the selected sample</h4>'+chunkHtml+'<div class="analysis-hint">'+status+'. Candidate ranking uses consistency and deviation calculated exclusively from the selected tick sample. This cannot establish that the digit is more likely on the next tick.</div></section>';
  panel.className="analysis-result show";panel.innerHTML=html;
 }
 function summary(){var all=Object.keys(markets).map(function(k){return markets[k]}),live=all.filter(function(m){return m.subscribed}).length,total=all.reduce(function(n,m){return n+m.ticks.length},0),times=all.map(function(m){return m.updatedAt||0}).filter(Boolean),loaded=all.filter(function(m){return m.historyLoaded}).length;el("subscriptionCount").textContent=live+" / 13";el("ticksCollected").textContent=total.toLocaleString();el("lastUpdate").textContent=times.length?new Date(Math.max.apply(null,times)).toLocaleTimeString():"Waiting…";el("sampleStatus").textContent=loaded+" of 13 histories loaded · "+LIMIT+" tick rolling window";if(live===13)setStatus("live","Live · 13 markets")}
