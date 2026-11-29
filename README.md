@@ -30,8 +30,9 @@ For local testing, serve this directory with any static HTTP server (for example
 - Short-horizon momentum
 - A preliminary price-dispersion/range-stability observation for Accumulator research
 - A local in-session signal log
+- Forward signal checks: five subsequent ticks for Rise/Fall direction alignment and ten subsequent ticks for Accumulator-style range containment
 
-The displayed model score is a heuristic indicator score, **not** a calibrated probability of winning. The current Accumulator logic is a research filter only; it does not request a contract quote or determine whether a particular growth rate/barrier is viable.
+The displayed model score is a heuristic indicator score, **not** a calibrated probability of winning. Forward checks are simplified research observations, not settled contract outcomes: the Rise/Fall check compares the price after five ticks with the signal entry, while the Accumulator check tests ten subsequent ticks against a two-standard-deviation band estimated from the preceding sample. The Accumulator logic does not request a contract quote or determine whether a particular growth rate/barrier is viable.
 
 ## Important limitations
 
