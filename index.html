@@ -88,8 +88,18 @@ function runAnalysis(){
  if(!candidates.length){panel.className="analysis-result show";panel.innerHTML='<div class="result-main"><div class="result-market">Insufficient ticks</div></div>';return}
  candidates.sort(function(a,b){return b.score-a.score||b.consistency-a.consistency||b.hotness-a.hotness});
  var best=candidates[0];
+ // Measure the next digit after each occurrence of the selected target, using only this market's selected tick window.
+ var selectedRows=best.market.ticks.slice(-selectedSize).filter(function(t){return Number.isInteger(t.digit)&&t.digit>=0&&t.digit<=9});
+ var following=Array(10).fill(0),targetOccurrences=0;
+ for(var fi=0;fi<selectedRows.length-1;fi++){
+  if(selectedRows[fi].digit===best.digit){following[selectedRows[fi+1].digit]++;targetOccurrences++;}
+ }
+ var followRows=following.map(function(count,d){return {digit:d,count:count,pct:targetOccurrences?count/targetOccurrences*100:0};}).sort(function(a,b){return b.pct-a.pct||b.count-a.count||a.digit-b.digit});
+ var followHtml=followRows.map(function(item){
+  return '<div class="analysis-row"><span>Digit '+item.digit+'</span><b>'+item.pct.toFixed(1)+'% <small>('+item.count+'/'+targetOccurrences+')</small></b></div>';
+ }).join("");
  panel.className="analysis-result show";
- panel.innerHTML='<div class="result-main"><div><div class="result-market">'+escapeHtml(best.market.name)+'</div><div class="analysis-condition">Digit <span style="font-size:22px;color:#fff">'+best.digit+'</span></div><div class="analysis-condition">Accuracy probability <span style="font-size:18px;color:#fff">'+(best.accuracy*100).toFixed(1)+'%</span></div></div></div>';
+ panel.innerHTML='<div class="result-main"><div><div class="result-market">'+escapeHtml(best.market.name)+'</div><div class="analysis-condition">Target digit <span style="font-size:22px;color:#fff">'+best.digit+'</span></div><div class="analysis-condition">Historical validation accuracy <span style="font-size:18px;color:#fff">'+(best.accuracy*100).toFixed(1)+'%</span></div></div></div><div class="analysis-section"><h4>Digits appearing immediately after '+best.digit+'</h4><div class="analysis-hint">Observed conditional frequency in this market and selected '+selectedSize+'-tick window · '+targetOccurrences+' target occurrences with a following tick</div><div class="analysis-columns"><div>'+followHtml.slice(0, followHtml.length)+'</div></div></div>' ;
 }
 function summary(){var all=Object.keys(markets).map(function(k){return markets[k]}),live=all.filter(function(m){return m.subscribed}).length,total=all.reduce(function(n,m){return n+m.ticks.length},0),times=all.map(function(m){return m.updatedAt||0}).filter(Boolean),loaded=all.filter(function(m){return m.historyLoaded}).length;el("subscriptionCount").textContent=live+" / 13";el("ticksCollected").textContent=total.toLocaleString();el("lastUpdate").textContent=times.length?new Date(Math.max.apply(null,times)).toLocaleTimeString():"Waiting…";el("sampleStatus").textContent=loaded+" of 13 histories loaded · "+LIMIT+" tick rolling window";if(live===13)setStatus("live","Live · 13 markets")}
 el("analyzeBtn").addEventListener("click",runAnalysis);el("reconnectBtn").addEventListener("click",function(){reconnectDelay=1000;connect()});el("analysisWindow").addEventListener("change",function(e){analysisWindow=Number(e.target.value)||200;render()});el("search").addEventListener("input",render);el("sortBtn").addEventListener("click",function(){sortBySymbol=!sortBySymbol;el("sortBtn").textContent=sortBySymbol?"Sort: symbol":"Sort: sample size";render()});window.addEventListener("beforeunload",function(){shouldReconnect=false;if(socket)socket.close()});render();openArchive();connect();
