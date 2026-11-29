@@ -58,48 +58,37 @@ function renderCard(symbol){var old=document.querySelector('[data-symbol="'+symb
 function render(){var q=el("search").value.trim().toLowerCase(),items=Object.keys(markets).map(function(k){return markets[k]}).filter(function(m){return (m.symbol+" "+m.name).toLowerCase().indexOf(q)>=0});items.sort(function(a,b){return sortBySymbol?a.symbol.localeCompare(b.symbol):(b.ticks.length-a.ticks.length||a.symbol.localeCompare(b.symbol))});el("marketGrid").innerHTML=items.length?items.map(card).join(""):'<div class="empty">No markets match your search.</div>';summary()}
 
 function runAnalysis(){
- var panel=el("analysisResult"),windows=[50,200,500,1000],definitions=[
-  {name:"UNDER 2",test:function(d){return d<=1},base:.20},
-  {name:"OVER 7",test:function(d){return d>=8},base:.20},
-  {name:"OVER 2",test:function(d){return d>=3},base:.70},
-  {name:"UNDER 7",test:function(d){return d<=6},base:.70}
- ];
- function pct(v,n){return n?(100*v/n).toFixed(1)+"%":"—"}
- function assess(h,n,p){if(!n)return "No data";var se=Math.sqrt(p*(1-p)/n),z=(h/n-p)/(se||1);return Math.abs(z)>=1.96?"Outside approximate 95% range":"Within expected random variation"}
- function hitStats(rows,def){
-  var hits=0,longestHit=0,longestMiss=0,run=0,last=null,hitRuns3=0,missRuns3=0,prevHit=0,prevMiss=0,nextAfterHit=0,nextAfterMiss=0,gaps=[],lastHit=-1;
-  rows.forEach(function(t,i){var h=def.test(t.digit);if(h)hits++;if(last===h)run++;else{if(last===true&&run>=3)hitRuns3++;if(last===false&&run>=3)missRuns3++;run=1;last=h}if(h)longestHit=Math.max(longestHit,run);else longestMiss=Math.max(longestMiss,run);if(h){if(lastHit>=0)gaps.push(i-lastHit);lastHit=i}if(i>0){if(def.test(rows[i-1].digit)){prevHit++;if(h)nextAfterHit++}else{prevMiss++;if(h)nextAfterMiss++}}});
-  if(last===true&&run>=3)hitRuns3++;if(last===false&&run>=3)missRuns3++;
-  return {hits:hits,rate:rows.length?hits/rows.length:0,longestHit:longestHit,longestMiss:longestMiss,hitRuns3:hitRuns3,missRuns3:missRuns3,afterHit:prevHit?nextAfterHit/prevHit:null,afterMiss:prevMiss?nextAfterMiss/prevMiss:null,meanGap:gaps.length?gaps.reduce(function(a,b){return a+b},0)/gaps.length:null};
+ var panel=el("analysisResult"),windows=[50,200,500,1000],baseline=.10,candidates=[];
+ function evaluate(m,d){
+  var rows=m.ticks.slice(-LIMIT).filter(function(t){return Number.isInteger(t.digit)&&t.digit>=0&&t.digit<=9});
+  if(rows.length<50)return null;
+  var checks=windows.map(function(n){
+   var sample=rows.slice(-n),hits=sample.filter(function(t){return t.digit===d}).length;
+   return {window:n,total:sample.length,hits:hits,rate:sample.length?hits/sample.length:null,dev:sample.length?hits/sample.length-baseline:null};
+  }).filter(function(x){return x.total>=50&&x.rate!==null});
+  if(checks.length<2)return null;
+  var signs=checks.map(function(x){return Math.sign(x.dev)}).filter(Boolean),same=signs.length>0&&signs.every(function(s){return s===signs[0]});
+  var avg=checks.reduce(function(a,x){return a+x.dev},0)/checks.length;
+  var variance=checks.reduce(function(a,x){return a+Math.pow(x.dev-avg,2)},0)/checks.length;
+  var stability=1/(1+Math.sqrt(variance)/(Math.abs(avg)+.005));
+  var consistency=signs.length/checks.length;
+  var largest=checks[checks.length-1],z=largest.total?Math.abs(largest.rate-baseline)/Math.sqrt(baseline*(1-baseline)/largest.total):0;
+  var score=Math.abs(avg)*consistency*stability*(.5+Math.min(z,3)/6);
+  return {market:m,digit:d,checks:checks,averageDeviation:avg,consistent:same,consistency:consistency,stability:stability,z:z,score:score};
  }
- var reports=[];
- Object.keys(markets).forEach(function(k){
-  var m=markets[k],rows=m.ticks.slice(-LIMIT).filter(function(t){return Number.isInteger(t.digit)&&t.digit>=0&&t.digit<=9});
-  if(rows.length<50)return;
-  var metrics=definitions.map(function(d){var h=rows.filter(function(t){return d.test(t.digit)}).length;return {def:d,hits:h,total:rows.length,rate:h/rows.length,z:(h/rows.length-d.base)/Math.sqrt(d.base*(1-d.base)/rows.length)}});
-  var chosen=metrics.slice().sort(function(a,b){return Math.abs(b.z)-Math.abs(a.z)})[0];
-  var windowRows=windows.map(function(n){var r=rows.slice(-n),h=r.filter(function(t){return chosen.def.test(t.digit)}).length;return {n:n,h:h,total:r.length,rate:r.length?h/r.length:null,dev:r.length?(h/r.length-chosen.def.base)*100:null,assessment:assess(h,r.length,chosen.def.base)}});
-  var stats=hitStats(rows,chosen.def),epochs=rows.map(function(t){return t.epoch}).filter(Boolean),elapsed=epochs.length>1?(Math.max.apply(null,epochs)-Math.min.apply(null,epochs))/(epochs.length-1):null;
-  reports.push({m:m,rows:rows,metrics:metrics,chosen:chosen,windows:windowRows,stats:stats,tickRate:elapsed&&elapsed>0?1/elapsed:null});
+ Object.keys(markets).forEach(function(k){var m=markets[k];for(var d=0;d<=9;d++){var c=evaluate(m,d);if(c)candidates.push(c)}});
+ if(!candidates.length){panel.className="analysis-result show";panel.innerHTML='<div class="result-kicker">Digit consistency scan</div><div class="result-main"><div class="result-market">Waiting for enough ticks</div></div><div class="result-note">Need at least 50 valid ticks in a market before it can be evaluated.</div>';return}
+ candidates.sort(function(a,b){
+  if(a.consistent!==b.consistent)return a.consistent?-1:1;
+  if(b.consistency!==a.consistency)return b.consistency-a.consistency;
+  return b.score-a.score;
  });
- if(!reports.length){panel.className="analysis-result show";panel.innerHTML='<div class="result-kicker">Analysis unavailable</div><div class="result-main"><div class="result-market">Waiting for enough valid ticks</div></div><div class="result-note">At least 50 valid ticks are needed for a market.</div>';return}
- reports.sort(function(a,b){return Math.abs(b.chosen.z)-Math.abs(a.chosen.z)});
- var best=reports[0],d=best.chosen.def,cons=best.windows.filter(function(w){return w.rate!==null}),signs=cons.map(function(w){return Math.sign(w.dev||0)}).filter(Boolean),consistent=signs.length>1&&signs.every(function(x){return x===signs[0]});
- var cross=reports.map(function(r){var h=r.rows.filter(function(t){return d.test(t.digit)}).length;return {m:r.m,h:h,n:r.rows.length,dev:r.rows.length?h/r.rows.length-d.base:0}}).sort(function(a,b){return Math.abs(b.dev)-Math.abs(a.dev)}).slice(0,5).map(function(r){return '<div class="analysis-row"><span>'+escapeHtml(r.m.symbol)+' · '+escapeHtml(d.name)+'</span><b>'+pct(r.h,r.n)+' <small>vs '+(d.base*100).toFixed(0)+'%</small></b></div>'}).join("");
- var windowHtml=best.windows.map(function(w){return '<div class="analysis-row"><span>'+w.n+' ticks</span><b>'+(w.rate===null?"Not enough data":pct(w.h,w.total)+' · '+(w.dev>=0?"+":"")+w.dev.toFixed(1)+' pp')+'</b></div>'}).join("");
- var archiveRows=best.m.archive.slice().sort(function(a,b){return a.epoch-b.epoch});
- var validation='<div class="analysis-row"><span>Untouched live-data test</span><b>Not enough archived ticks yet</b></div>';
- if(archiveRows.length>=200){
-  var split=Math.floor(archiveRows.length*.7),train=archiveRows.slice(0,split),test=archiveRows.slice(split);
-  var trainValid=train.filter(function(t){return Number.isInteger(t.digit)}),testValid=test.filter(function(t){return Number.isInteger(t.digit)});
-  var selected=definitions.map(function(x){var h=trainValid.filter(function(t){return x.test(t.digit)}).length;return {def:x,h:h,n:trainValid.length,z:trainValid.length?(h/trainValid.length-x.base)/Math.sqrt(x.base*(1-x.base)/trainValid.length):0}}).sort(function(a,b){return Math.abs(b.z)-Math.abs(a.z)})[0];
-  var testHits=testValid.filter(function(t){return selected.def.test(t.digit)}).length;
-  validation='<div class="analysis-row"><span>Training / test split</span><b>'+trainValid.length+' / '+testValid.length+' ticks</b></div><div class="analysis-row"><span>Condition selected on first 70%</span><b>'+selected.def.name+'</b></div><div class="analysis-row"><span>Later 30% test result</span><b>'+pct(testHits,testValid.length)+' · baseline '+(selected.def.base*100).toFixed(0)+'%</b></div><div class="analysis-hint">This split is a preliminary chronological check. Repeatedly inspecting the test result can contaminate it; a permanently frozen holdout needs a fixed cutoff.</div>';
- }
- var html='<div class="result-kicker">STATISTICAL ANALYSIS · '+escapeHtml(best.m.symbol)+'</div><div class="result-main"><div><div class="result-market">'+escapeHtml(best.m.name)+'</div><div class="analysis-condition">'+d.name+' · '+best.chosen.hits+' / '+best.chosen.total+' matches</div></div><div class="result-percent">'+pct(best.chosen.hits,best.chosen.total)+'</div></div><div class="analysis-hint">Expected baseline '+(d.base*100).toFixed(0)+'% · deviation '+(best.chosen.rate*100-d.base*100>=0?"+":"")+(best.chosen.rate*100-d.base*100).toFixed(1)+' percentage points · '+assess(best.chosen.hits,best.chosen.total,d.base)+'. This describes historical data, not the next tick.</div><div class="analysis-columns"><section><h4>Multi-window consistency</h4>'+windowHtml+'<div class="analysis-hint">'+(consistent?"Deviation direction is consistent across available windows.":"Deviation direction changes or is not established across windows.")+'</div></section><section><h4>Runs & conditional frequency</h4><div class="analysis-row"><span>Longest hit / miss streak</span><b>'+best.stats.longestHit+' / '+best.stats.longestMiss+'</b></div><div class="analysis-row"><span>Runs of 3+ hits / misses</span><b>'+best.stats.hitRuns3+' / '+best.stats.missRuns3+'</b></div><div class="analysis-row"><span>Next hit after hit / miss</span><b>'+(best.stats.afterHit===null?"—":(best.stats.afterHit*100).toFixed(1)+"%")+' / '+(best.stats.afterMiss===null?"—":(best.stats.afterMiss*100).toFixed(1)+"%")+'</b></div><div class="analysis-row"><span>Mean ticks between hits</span><b>'+(best.stats.meanGap===null?"—":best.stats.meanGap.toFixed(1))+'</b></div><div class="analysis-row"><span>Average tick rate</span><b>'+(best.tickRate===null?"—":best.tickRate.toFixed(2)+" ticks/sec")+'</b></div></section></div><section class="analysis-section"><h4>Cross-market comparison · strongest deviations</h4>'+cross+'</section><section class="analysis-section"><h4>Out-of-sample validation · saved live ticks</h4>'+validation+'</section><div class="analysis-hint">Tick archive is stored locally in this browser while the dashboard is open. It is not uploaded to a server. Keep this page open to collect new ticks; clearing browser site data can erase the archive. Results are descriptive and do not establish a tradable edge.</div>';
+ var best=candidates[0],direction=best.averageDeviation>=0?"above":"below",periodText=best.checks.map(function(c){return c.window}).join("/");
+ var details=best.checks.map(function(c){var dev=c.dev*100;return '<div class="analysis-row"><span>Last '+c.window+' ticks</span><b>'+c.hits+'/'+c.total+' · '+(c.rate*100).toFixed(1)+'% <small>'+ (dev>=0?"+":"")+dev.toFixed(1)+' pp vs 10%</small></b></div>'}).join("");
+ var consistencyLabel=best.consistent?"Same deviation direction across all checked periods":(Math.round(best.consistency*100)+"% direction agreement · mixed periods");
+ var html='<div class="result-kicker">TOP DIGIT CONSISTENCY FINDING · ONE MARKET</div><div class="result-main"><div><div class="result-market">'+escapeHtml(best.market.name)+' <span style="color:var(--muted);font-size:12px">('+escapeHtml(best.market.symbol)+')</span></div><div class="analysis-condition">Selected digit: <span style="font-size:20px;color:#fff">'+best.digit+'</span> · Historical frequency '+(best.checks[best.checks.length-1].rate*100).toFixed(1)+'%</div></div><div class="result-percent" style="color:'+(best.averageDeviation>=0?'var(--green)':'var(--red)')+'">'+(best.averageDeviation>=0?"+":"")+(best.averageDeviation*100).toFixed(1)+' pp</div></div><div class="result-note">Digit '+best.digit+' occurred '+direction+' its 10% theoretical baseline on average across the evaluated periods. This is a historical consistency ranking, not a forecast or trading signal.</div><section class="analysis-section"><h4>Consistency across sample periods</h4>'+details+'<div class="analysis-hint">'+consistencyLabel+'. The scanner ranks candidates by direction agreement, deviation stability and sample strength. A deviation can still be random and does not imply the digit is more likely on the next tick.</div></section>';
  panel.className="analysis-result show";panel.innerHTML=html;
 }
-
 function summary(){var all=Object.keys(markets).map(function(k){return markets[k]}),live=all.filter(function(m){return m.subscribed}).length,total=all.reduce(function(n,m){return n+m.ticks.length},0),times=all.map(function(m){return m.updatedAt||0}).filter(Boolean),loaded=all.filter(function(m){return m.historyLoaded}).length;el("subscriptionCount").textContent=live+" / 13";el("ticksCollected").textContent=total.toLocaleString();el("lastUpdate").textContent=times.length?new Date(Math.max.apply(null,times)).toLocaleTimeString():"Waiting…";el("sampleStatus").textContent=loaded+" of 13 histories loaded · "+LIMIT+" tick rolling window";if(live===13)setStatus("live","Live · 13 markets")}
 el("analyzeBtn").addEventListener("click",runAnalysis);el("reconnectBtn").addEventListener("click",function(){reconnectDelay=1000;connect()});el("analysisWindow").addEventListener("change",function(e){analysisWindow=Number(e.target.value)||200;render()});el("search").addEventListener("input",render);el("sortBtn").addEventListener("click",function(){sortBySymbol=!sortBySymbol;el("sortBtn").textContent=sortBySymbol?"Sort: symbol":"Sort: sample size";render()});window.addEventListener("beforeunload",function(){shouldReconnect=false;if(socket)socket.close()});render();openArchive();connect();
 })();
