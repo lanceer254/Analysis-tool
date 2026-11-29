@@ -20,7 +20,8 @@
 <script>
 (function(){
 'use strict';
-const APP_ID='1089';
+// Deriv's current unauthenticated public market-data WebSocket endpoint.
+const WS_URL='wss://api.derivws.com/trading/v1/options/ws/public';
 const configs=[
  {id:'v10s',name:'Volatility 10 (1s)',match:['1hz10v','volatility 10 (1s)'],kind:'Accumulator',model:'Range stability'},
  {id:'v25',name:'Volatility 25',match:['r_25','volatility 25 index'],kind:'Rise / Fall',model:'Directional momentum'},
@@ -39,10 +40,10 @@ function send(data){if(state.ws&&state.ws.readyState===1)state.ws.send(JSON.stri
 function connect(){
  if(state.ws&&state.ws.readyState===1)return;
  $('connectBtn').disabled=true;$('connectBtn').textContent='Connecting…';
- const ws=new WebSocket('wss://ws.derivws.com/websockets/v3?app_id='+APP_ID);
+ const ws=new WebSocket(WS_URL);
  state.ws=ws;
- ws.onopen=()=>{state.connected=true;setStatus(true,'Connected · Discovering markets');$('connectBtn').textContent='Live data connected';$('connectBtn').disabled=false;send({active_symbols:'brief'});};
- ws.onmessage=e=>{let d;try{d=JSON.parse(e.data)}catch(_){return}if(d.error){const failedReq=d.echo_req&&d.echo_req.req_id,failedMarket=state.contractRequests[failedReq];if(failedMarket){const el=$('contract-'+failedMarket);el.textContent='Contract availability: check failed · '+d.error.message;el.className='contract-status no';}setStatus(state.connected,'API response: '+d.error.message);return}if(d.msg_type==='active_symbols'){state.symbols=d.active_symbols||[];mapSymbols();}if(d.msg_type==='history')onHistory(d);if(d.msg_type==='contracts_for')onContracts(d);if(d.msg_type==='tick')onTick(d.tick);};
+ ws.onopen=()=>{state.connected=true;setStatus(true,'Connected · Discovering markets');$('connectBtn').textContent='Live data connected';$('connectBtn').disabled=false;send({active_symbols:'brief',req_id:++state.req});};
+ ws.onmessage=e=>{let d;try{d=JSON.parse(e.data)}catch(_){return}if(d.error){const failedReq=d.echo_req&&d.echo_req.req_id,failedMarket=state.contractRequests[failedReq];if(failedMarket){const el=$('contract-'+failedMarket);el.textContent='Contract availability: check failed · '+d.error.message;el.className='contract-status no';}setStatus(state.connected,'API response: '+d.error.message);return}if(d.msg_type==='active_symbols'){state.symbols=d.active_symbols||[];if(!state.symbols.length){setStatus(true,'Connected · No active symbols returned');return;}mapSymbols();setStatus(true,'Connected · '+state.symbols.length+' symbols loaded');}if(d.msg_type==='history')onHistory(d);if(d.msg_type==='contracts_for')onContracts(d);if(d.msg_type==='tick')onTick(d.tick);};
  ws.onerror=()=>{setStatus(false,'Connection error');$('connectBtn').disabled=false;$('connectBtn').textContent='Reconnect';};
  ws.onclose=()=>{state.connected=false;setStatus(false,'Disconnected');$('connectBtn').disabled=false;$('connectBtn').textContent='Reconnect';Object.values(state.markets).forEach(m=>m.sub=null);};
 }
