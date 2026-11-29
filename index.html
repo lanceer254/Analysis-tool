@@ -23,9 +23,9 @@
 const APP_ID='1089';
 const configs=[
  {id:'v10s',name:'Volatility 10 (1s)',match:['1hz10v','volatility 10 (1s)'],kind:'Accumulator',model:'Range stability'},
- {id:'v25',name:'Volatility 25',match:['r_25','volatility 25 index','volatility 25'],kind:'Rise / Fall',model:'Directional momentum'},
+ {id:'v25',name:'Volatility 25',match:['r_25','volatility 25 index'],kind:'Rise / Fall',model:'Directional momentum'},
  {id:'v50s',name:'Volatility 50 (1s)',match:['1hz50v','volatility 50 (1s)'],kind:'Rise / Fall',model:'Fast momentum'},
- {id:'v75',name:'Volatility 75',match:['r_75','volatility 75 index','volatility 75'],kind:'Accumulator',model:'Range stability'}
+ {id:'v75',name:'Volatility 75',match:['r_75','volatility 75 index'],kind:'Accumulator',model:'Range stability'}
 ];
 const state={ws:null,connected:false,markets:{},ticks:0,logs:[],symbols:[],req:0,contractRequests:{}};
 configs.forEach(c=>state.markets[c.id]={...c,symbol:null,history:[],last:null,prevSignal:'',sub:null});
