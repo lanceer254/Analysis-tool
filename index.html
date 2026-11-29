@@ -25,7 +25,7 @@ const WS_URL='wss://api.derivws.com/trading/v1/options/ws/public';
 // Volatility instruments are populated from Deriv's live active_symbols catalogue.
 let configs=[];
 const FOCUS_LIMIT=4;
-const state={ws:null,connected:false,markets:{},ticks:0,logs:[],symbols:[],req:0,contractRequests:{},historyRequests:{}};
+const state={ws:null,connected:false,markets:{},ticks:0,logs:[],symbols:[],req:0,contractRequests:{},historyRequests:{},reconnectTimer:null,heartbeatTimer:null,watchdogTimer:null,reconnectAttempts:0,lastMessageAt:0};
 const $=id=>document.getElementById(id);
 const fmt=n=>Number(n).toLocaleString(undefined,{maximumFractionDigits:5});
 function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
@@ -33,16 +33,14 @@ function renderCards(){
  $('markets').innerHTML=configs.map(c=>'<article class="market" id="card-'+c.id+'"><div class="market-head"><div><h3>'+c.name+'</h3><div class="symbol" id="sym-'+c.id+'">Finding market symbol…</div><div class="contract-status" id="contract-'+c.id+'">Contract availability: not checked</div></div><span class="tag" id="kind-'+c.id+'">'+c.kind+'</span></div><div class="price-row"><div class="price" id="price-'+c.id+'">—</div><div class="change" id="move-'+c.id+'">Awaiting ticks</div></div><canvas class="chart" id="chart-'+c.id+'" width="600" height="150"></canvas><div class="market-metrics"><div class="metric"><small>RSI (14)</small><strong id="rsi-'+c.id+'">—</strong></div><div class="metric"><small>EMA trend</small><strong id="trend-'+c.id+'">—</strong></div><div class="metric"><small>Tick sample</small><strong id="sample-'+c.id+'">0 / 60</strong></div></div><div class="signal"><b id="signal-'+c.id+'" class="wait">COLLECTING DATA</b><span id="reason-'+c.id+'">Need a price sample</span></div><div class="footnote" id="foot-'+c.id+'">'+c.model+' · Analysis only</div></article>').join('');
 }
 function send(data){if(state.ws&&state.ws.readyState===1)state.ws.send(JSON.stringify(data));}
-function connect(){
- if(state.ws&&state.ws.readyState===1)return;
- $('connectBtn').disabled=true;$('connectBtn').textContent='Connecting…';
- const ws=new WebSocket(WS_URL);
- state.ws=ws;
- ws.onopen=()=>{state.connected=true;setStatus(true,'Connected · Discovering markets');$('connectBtn').textContent='Live data connected';$('connectBtn').disabled=false;send({active_symbols:'full',req_id:++state.req});};
- ws.onmessage=e=>{let d;try{d=JSON.parse(e.data)}catch(_){return}if(d.error){const failedReq=d.echo_req&&d.echo_req.req_id,failedMarket=state.contractRequests[failedReq];if(failedMarket){const el=$('contract-'+failedMarket);el.textContent='Contract availability: check failed · '+d.error.message;el.className='contract-status no';}setStatus(state.connected,'API response: '+d.error.message);return}if(d.msg_type==='active_symbols'){state.symbols=d.active_symbols||[];if(!state.symbols.length){setStatus(true,'Connected · No active symbols returned');return;}mapSymbols();setStatus(true,'Connected · '+state.symbols.length+' symbols · '+configs.length+' volatility markets');}if(d.msg_type==='history')onHistory(d);if(d.msg_type==='contracts_for')onContracts(d);if(d.msg_type==='tick')onTick(d.tick);};
- ws.onerror=()=>{setStatus(false,'Connection error');$('connectBtn').disabled=false;$('connectBtn').textContent='Reconnect';};
- ws.onclose=()=>{state.connected=false;setStatus(false,'Disconnected');$('connectBtn').disabled=false;$('connectBtn').textContent='Reconnect';Object.values(state.markets).forEach(m=>m.sub=null);};
-}
+function stopConnectionTimers(){if(state.heartbeatTimer){clearInterval(state.heartbeatTimer);state.heartbeatTimer=null;}if(state.watchdogTimer){clearInterval(state.watchdogTimer);state.watchdogTimer=null;}}
+function scheduleReconnect(){if(state.reconnectTimer||!navigator.onLine)return;const delay=Math.min(30000,1000*Math.pow(2,Math.min(state.reconnectAttempts,5)));state.reconnectAttempts++;setStatus(false,'Connection lost · retrying in '+Math.ceil(delay/1000)+'s');$('connectBtn').disabled=false;$('connectBtn').textContent='Reconnect';state.reconnectTimer=setTimeout(()=>{state.reconnectTimer=null;connect();},delay);}
+function startConnectionWatch(){stopConnectionTimers();state.lastMessageAt=Date.now();state.heartbeatTimer=setInterval(()=>{if(state.ws&&state.ws.readyState===1)send({ping:1,req_id:++state.req});},25000);state.watchdogTimer=setInterval(()=>{if(state.ws&&state.ws.readyState===1&&Date.now()-state.lastMessageAt>60000){setStatus(false,'Market feed timed out · reconnecting');state.ws.close();}},10000);}
+function connect(){if(state.ws&&(state.ws.readyState===0||state.ws.readyState===1))return;if(state.reconnectTimer){clearTimeout(state.reconnectTimer);state.reconnectTimer=null;}$('connectBtn').disabled=true;$('connectBtn').textContent='Connecting…';let ws;try{ws=new WebSocket(WS_URL);}catch(_){$('connectBtn').disabled=false;scheduleReconnect();return;}state.ws=ws;
+ws.onopen=()=>{state.reconnectAttempts=0;state.connected=true;startConnectionWatch();setStatus(true,'Connected · Discovering markets');$('connectBtn').textContent='Live data connected';$('connectBtn').disabled=false;send({active_symbols:'full',req_id:++state.req});};
+ws.onmessage=e=>{state.lastMessageAt=Date.now();let d;try{d=JSON.parse(e.data)}catch(_){return}if(d.error){const failedReq=d.echo_req&&d.echo_req.req_id,failedMarket=state.contractRequests[failedReq];if(failedMarket){const el=$('contract-'+failedMarket);if(el){el.textContent='Contract availability: check failed · '+d.error.message;el.className='contract-status no';}}setStatus(state.connected,'API response: '+d.error.message);return}if(d.msg_type==='active_symbols'){state.symbols=d.active_symbols||[];if(!state.symbols.length){setStatus(true,'Connected · No active symbols returned');return;}mapSymbols();setStatus(true,'Connected · '+state.symbols.length+' symbols · '+configs.length+' volatility markets');}if(d.msg_type==='history')onHistory(d);if(d.msg_type==='contracts_for')onContracts(d);if(d.msg_type==='tick')onTick(d.tick);};
+ws.onerror=()=>{setStatus(false,'Connection error · reconnecting');};
+ws.onclose=()=>{if(state.ws===ws)state.ws=null;state.connected=false;stopConnectionTimers();setStatus(false,'Disconnected · automatic reconnect enabled');Object.values(state.markets).forEach(m=>m.sub=null);$('connectBtn').disabled=false;$('connectBtn').textContent='Reconnect';scheduleReconnect();};}
 function setStatus(ok,msg){$('connectionDot').className='dot '+(ok?'live':'bad');$('connectionText').textContent=msg;}
 function mapSymbols(){
  // Deriv's catalogue is the source of truth: include every active instrument named as a Volatility market.
@@ -168,8 +166,9 @@ function renderLog(){
  $('logBody').innerHTML=state.logs.length?state.logs.map(x=>'<tr><td>'+escapeHtml(x.time)+'</td><td>'+escapeHtml(x.market)+'</td><td>'+escapeHtml(x.model)+'</td><td>'+escapeHtml(x.signal)+'</td><td>'+escapeHtml(x.confidence)+'</td><td>'+escapeHtml(x.price)+'</td><td>'+escapeHtml(x.outcome)+'</td></tr>').join(''):'<tr><td colspan="7" class="empty">No signals recorded yet.</td></tr>';
 }
 $('connectBtn').addEventListener('click',connect);
+window.addEventListener('online',()=>{if(!state.connected)connect();});window.addEventListener('offline',()=>setStatus(false,'Device offline · waiting for network'));
 $('clearBtn').addEventListener('click',()=>{state.logs=[];Object.values(state.markets).forEach(m=>{m.prevSignal='';m.pending=null;});renderLog();});
 $('clock').textContent=new Date().toLocaleTimeString();setInterval(()=>$('clock').textContent=new Date().toLocaleTimeString(),1000);
-renderCards();renderLog();
+renderCards();renderLog();connect();
 })();
 </script></body></html>
