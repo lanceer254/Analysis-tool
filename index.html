@@ -56,7 +56,7 @@ function mapSymbols(){
 }
 function onHistory(d){
  const req=d.req_id||(d.echo_req&&d.echo_req.req_id),mId=state.historyRequests&&state.historyRequests[req];if(!mId)return;delete state.historyRequests[req];
- const m=state.markets[mId],prices=d.history&&d.history.prices||[],times=d.history&&d.history.times||[];const rows=prices.map((price,i)=>({price:Number(price),time:Number(times[i])})).filter(x=>Number.isFinite(x.price)&&Number.isFinite(x.time)).sort((a,b)=>a.time-b.time);m.history=rows.slice(-60);if(m.history.length){m.last=m.history[m.history.length-1].price;$('sample-'+m.id).textContent=m.history.length+' / 60';$('price-'+m.id).textContent=fmt(m.last);updateMetrics(m);drawChart(m);$('reason-'+m.id).textContent='Historical sample loaded · waiting for live tick';}
+ const m=state.markets[mId],prices=d.history&&d.history.prices||[],times=d.history&&d.history.times||[];const rows=prices.map((price,i)=>({price:Number(price),time:Number(times[i])})).filter(x=>Number.isFinite(x.price)&&Number.isFinite(x.time));const live=m.history||[];const merged=new Map();rows.concat(live).forEach(x=>merged.set(x.time,x));m.history=Array.from(merged.values()).sort((a,b)=>a.time-b.time).slice(-180);if(m.history.length){m.last=m.history[m.history.length-1].price;$('sample-'+m.id).textContent=Math.min(m.history.length,60)+' / 60';$('price-'+m.id).textContent=fmt(m.last);updateMetrics(m);drawChart(m);$('reason-'+m.id).textContent='Historical warm-up merged with live ticks';}
 }
 function onContracts(d){
  const req=d.req_id||(d.echo_req&&d.echo_req.req_id),mId=state.contractRequests[req];if(!mId)return;
