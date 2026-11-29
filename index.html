@@ -42,7 +42,7 @@ function connect(){
  const ws=new WebSocket('wss://ws.derivws.com/websockets/v3?app_id='+APP_ID);
  state.ws=ws;
  ws.onopen=()=>{state.connected=true;setStatus(true,'Connected · Discovering markets');$('connectBtn').textContent='Live data connected';$('connectBtn').disabled=false;send({active_symbols:'brief'});};
- ws.onmessage=e=>{let d;try{d=JSON.parse(e.data)}catch(_){return}if(d.error){const failedReq=d.echo_req&&d.echo_req.req_id,failedMarket=state.contractRequests[failedReq];if(failedMarket){const el=$('contract-'+failedMarket);el.textContent='Contract availability: check failed · '+d.error.message;el.className='contract-status no';}setStatus(state.connected,'API response: '+d.error.message);return}if(d.msg_type==='active_symbols'){state.symbols=d.active_symbols||[];mapSymbols();}if(d.msg_type==='contracts_for')onContracts(d);if(d.msg_type==='tick')onTick(d.tick);};
+ ws.onmessage=e=>{let d;try{d=JSON.parse(e.data)}catch(_){return}if(d.error){const failedReq=d.echo_req&&d.echo_req.req_id,failedMarket=state.contractRequests[failedReq];if(failedMarket){const el=$('contract-'+failedMarket);el.textContent='Contract availability: check failed · '+d.error.message;el.className='contract-status no';}setStatus(state.connected,'API response: '+d.error.message);return}if(d.msg_type==='active_symbols'){state.symbols=d.active_symbols||[];mapSymbols();}if(d.msg_type==='history')onHistory(d);if(d.msg_type==='contracts_for')onContracts(d);if(d.msg_type==='tick')onTick(d.tick);};
  ws.onerror=()=>{setStatus(false,'Connection error');$('connectBtn').disabled=false;$('connectBtn').textContent='Reconnect';};
  ws.onclose=()=>{state.connected=false;setStatus(false,'Disconnected');$('connectBtn').disabled=false;$('connectBtn').textContent='Reconnect';Object.values(state.markets).forEach(m=>m.sub=null);};
 }
@@ -50,12 +50,16 @@ function setStatus(ok,msg){$('connectionDot').className='dot '+(ok?'live':'bad')
 function mapSymbols(){
  configs.forEach(c=>{
   const m=state.markets[c.id];const found=state.symbols.find(x=>{const s=(x.symbol||'').toLowerCase(),n=(x.display_name||'').toLowerCase();return c.match.some(k=>s===k||n===k||n.includes(k));});
-  if(found){m.symbol=found.symbol;$('sym-'+c.id).textContent=found.display_name+' · '+found.symbol;$('contract-'+c.id).textContent='Contract availability: checking Deriv catalogue…';send({ticks:found.symbol,subscribe:1});const req=++state.req;state.contractRequests[req]=m.id;send({contracts_for:found.symbol,req_id:req});}
+  if(found){m.symbol=found.symbol;$('sym-'+c.id).textContent=found.display_name+' · '+found.symbol;$('contract-'+c.id).textContent='Contract availability: checking Deriv catalogue…';const historyReq=++state.req;state.historyRequests=state.historyRequests||{};state.historyRequests[historyReq]=m.id;send({ticks_history:found.symbol,count:60,end:'latest',style:'ticks',req_id:historyReq});send({ticks:found.symbol,subscribe:1});const req=++state.req;state.contractRequests[req]=m.id;send({contracts_for:found.symbol,req_id:req});}
   else{$('sym-'+c.id).textContent='Not listed by active-symbols feed';$('contract-'+c.id).textContent='Contract availability: market not found';$('contract-'+c.id).className='contract-status no';$('foot-'+c.id).textContent='Symbol unavailable in current API catalogue';}
  });
 }
+function onHistory(d){
+ const req=d.req_id||(d.echo_req&&d.echo_req.req_id),mId=state.historyRequests&&state.historyRequests[req];if(!mId)return;delete state.historyRequests[req];
+ const m=state.markets[mId],prices=d.history&&d.history.prices||[],times=d.history&&d.history.times||[];const rows=prices.map((price,i)=>({price:Number(price),time:Number(times[i])})).filter(x=>Number.isFinite(x.price)&&Number.isFinite(x.time)).sort((a,b)=>a.time-b.time);m.history=rows.slice(-60);if(m.history.length){m.last=m.history[m.history.length-1].price;$('sample-'+m.id).textContent=m.history.length+' / 60';$('price-'+m.id).textContent=fmt(m.last);updateMetrics(m);drawChart(m);$('reason-'+m.id).textContent='Historical sample loaded · waiting for live tick';}
+}
 function onContracts(d){
- const req=d.echo_req&&d.echo_req.req_id,mId=state.contractRequests[req];if(!mId)return;
+ const req=d.req_id||(d.echo_req&&d.echo_req.req_id),mId=state.contractRequests[req];if(!mId)return;
  const m=state.markets[mId],available=d.contracts_for&&Array.isArray(d.contracts_for.available)?d.contracts_for.available:[];
  const types=available.map(x=>x.contract_type);
  const supported=m.kind==='Accumulator'?types.includes('ACCU'):(types.includes('UPORDOWN')||(types.includes('CALL')&&types.includes('PUT')));
@@ -66,8 +70,9 @@ function onContracts(d){
 }
 function onTick(t){
  const m=Object.values(state.markets).find(x=>x.symbol===t.symbol);if(!m)return;
- const p=Number(t.quote);if(!Number.isFinite(p))return;
- m.last=p;m.history.push({price:p,time:t.epoch||Date.now()/1000});if(m.history.length>180)m.history.shift();trackOutcome(m,p);
+ const p=Number(t.quote),tickTime=Number(t.epoch)||Date.now()/1000;if(!Number.isFinite(p))return;
+ if(m.history.length&&m.history[m.history.length-1].time===tickTime)return;
+ m.last=p;m.history.push({price:p,time:tickTime});if(m.history.length>180)m.history.shift();trackOutcome(m,p);
  state.ticks++;$('tickCount').textContent=state.ticks.toLocaleString();
  $('price-'+m.id).textContent=fmt(p);
  const h=m.history,delta=h.length>1?p-h[h.length-2].price:0;
@@ -114,7 +119,8 @@ function trackOutcome(m,p){
 function renderLog(){
  $('signalCount').textContent=state.logs.length;
  const resolved=state.logs.filter(x=>x.outcome!=='PENDING'),aligned=resolved.filter(x=>x.outcome==='RANGE HELD'||x.outcome==='DIRECTION ALIGNED').length;
- $('logHint').textContent=resolved.length?aligned+' aligned / '+resolved.length+' resolved forward checks · research only':'Signals are checked over the next 5 directional ticks or 10 accumulator ticks';
+ const directional=resolved.filter(x=>x.model==='Rise / Fall'),range=resolved.filter(x=>x.model==='Accumulator');const dirOk=directional.filter(x=>x.outcome==='DIRECTION ALIGNED').length,rangeOk=range.filter(x=>x.outcome==='RANGE HELD').length;
+ $('logHint').textContent=resolved.length?'Directional: '+dirOk+'/'+directional.length+' aligned · Range: '+rangeOk+'/'+range.length+' held · research only':'Signals are checked over the next 5 directional ticks or 10 accumulator ticks';
  $('logBody').innerHTML=state.logs.length?state.logs.map(x=>'<tr><td>'+escapeHtml(x.time)+'</td><td>'+escapeHtml(x.market)+'</td><td>'+escapeHtml(x.model)+'</td><td>'+escapeHtml(x.signal)+'</td><td>'+escapeHtml(x.confidence)+'</td><td>'+escapeHtml(x.price)+'</td><td>'+escapeHtml(x.outcome)+'</td></tr>').join(''):'<tr><td colspan="7" class="empty">No signals recorded yet.</td></tr>';
 }
 $('connectBtn').addEventListener('click',connect);
