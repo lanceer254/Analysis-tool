@@ -23,7 +23,8 @@ For local testing, serve this directory with any static HTTP server (for example
 
 ## Current analysis
 
-- Live tick subscription and rolling price history
+- Live tick subscription with a 60-tick historical warm-up for EMA/RSI initialisation and rolling live price history
+- Duplicate-timestamp protection when historical and live streams meet
 - Per-symbol `contracts_for` checks to verify whether ACCU or Rise/Fall contracts are listed before treating the selected pairing as supported
 - 9/21 EMA trend comparison
 - 14-period RSI
@@ -32,7 +33,7 @@ For local testing, serve this directory with any static HTTP server (for example
 - A local in-session signal log
 - Forward signal checks: five subsequent ticks for Rise/Fall direction alignment and ten subsequent ticks for Accumulator-style range containment
 
-The displayed model score is a heuristic indicator score, **not** a calibrated probability of winning. Forward checks are simplified research observations, not settled contract outcomes: the Rise/Fall check compares the price after five ticks with the signal entry, while the Accumulator check tests ten subsequent ticks against a two-standard-deviation band estimated from the preceding sample. The Accumulator logic does not request a contract quote or determine whether a particular growth rate/barrier is viable.
+The displayed model score is a heuristic indicator score, **not** a calibrated probability of winning. Forward checks are simplified research observations, not settled contract outcomes: the Rise/Fall check compares the price after five ticks with the signal entry, while the Accumulator check tests ten subsequent ticks against a two-standard-deviation band estimated from the preceding sample. The Accumulator logic does not request a contract quote or determine whether a particular growth rate/barrier is viable. Directional alignment and range-hold observations are reported separately because they are different research tests.
 
 ## Important limitations
 
