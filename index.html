@@ -50,8 +50,9 @@ function connect(){
 function setStatus(ok,msg){$('connectionDot').className='dot '+(ok?'live':'bad');$('connectionText').textContent=msg;}
 function mapSymbols(){
  configs.forEach(c=>{
-  const m=state.markets[c.id];const found=state.symbols.find(x=>{const s=(x.symbol||'').toLowerCase(),n=(x.display_name||'').toLowerCase();return c.match.some(k=>s===k||n===k||n.includes(k));});
-  if(found){m.symbol=found.symbol;$('sym-'+c.id).textContent=found.display_name+' · '+found.symbol;$('contract-'+c.id).textContent='Contract availability: checking Deriv catalogue…';const historyReq=++state.req;state.historyRequests=state.historyRequests||{};state.historyRequests[historyReq]=m.id;send({ticks_history:found.symbol,count:60,end:'latest',style:'ticks',req_id:historyReq});send({ticks:found.symbol,subscribe:1});const req=++state.req;state.contractRequests[req]=m.id;send({contracts_for:found.symbol,req_id:req});}
+  const m=state.markets[c.id];// The current Deriv active_symbols schema uses underlying_symbol and underlying_symbol_name (not symbol/display_name).
+  const found=state.symbols.find(x=>{const s=(x.underlying_symbol||x.symbol||'').toLowerCase(),n=(x.underlying_symbol_name||x.display_name||'').toLowerCase();return c.match.some(k=>s===k||n===k||n.includes(k));});
+  if(found){m.symbol=found.underlying_symbol||found.symbol;$('sym-'+c.id).textContent=(found.underlying_symbol_name||found.display_name||m.symbol)+' · '+m.symbol;$('contract-'+c.id).textContent='Contract availability: checking Deriv catalogue…';const historyReq=++state.req;state.historyRequests=state.historyRequests||{};state.historyRequests[historyReq]=m.id;send({ticks_history:found.symbol,count:60,end:'latest',style:'ticks',req_id:historyReq});send({ticks:found.symbol,subscribe:1});const req=++state.req;state.contractRequests[req]=m.id;send({contracts_for:found.symbol,req_id:req});}
   else{$('sym-'+c.id).textContent='Not listed by active-symbols feed';$('contract-'+c.id).textContent='Contract availability: market not found';$('contract-'+c.id).className='contract-status no';$('foot-'+c.id).textContent='Symbol unavailable in current API catalogue';}
  });
 }
