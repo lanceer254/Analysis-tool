@@ -22,19 +22,14 @@
 'use strict';
 // Deriv's current unauthenticated public market-data WebSocket endpoint.
 const WS_URL='wss://api.derivws.com/trading/v1/options/ws/public';
-const configs=[
- {id:'v10s',name:'Volatility 10 (1s)',match:['1hz10v','volatility 10 (1s)'],kind:'Accumulator',model:'Range stability'},
- {id:'v25',name:'Volatility 25',match:['r_25','volatility 25 index'],kind:'Rise / Fall',model:'Directional momentum'},
- {id:'v50s',name:'Volatility 50 (1s)',match:['1hz50v','volatility 50 (1s)'],kind:'Rise / Fall',model:'Fast momentum'},
- {id:'v75',name:'Volatility 75',match:['r_75','volatility 75 index'],kind:'Accumulator',model:'Range stability'}
-];
-const state={ws:null,connected:false,markets:{},ticks:0,logs:[],symbols:[],req:0,contractRequests:{}};
-configs.forEach(c=>state.markets[c.id]={...c,symbol:null,history:[],last:null,prevSignal:'',sub:null});
+// Volatility instruments are populated from Deriv's live active_symbols catalogue.
+let configs=[];
+const state={ws:null,connected:false,markets:{},ticks:0,logs:[],symbols:[],req:0,contractRequests:{},historyRequests:{}};
 const $=id=>document.getElementById(id);
 const fmt=n=>Number(n).toLocaleString(undefined,{maximumFractionDigits:5});
 function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
 function renderCards(){
- $('markets').innerHTML=configs.map(c=>'<article class="market" id="card-'+c.id+'"><div class="market-head"><div><h3>'+c.name+'</h3><div class="symbol" id="sym-'+c.id+'">Finding market symbol…</div><div class="contract-status" id="contract-'+c.id+'">Contract availability: not checked</div></div><span class="tag">'+c.kind+'</span></div><div class="price-row"><div class="price" id="price-'+c.id+'">—</div><div class="change" id="move-'+c.id+'">Awaiting ticks</div></div><canvas class="chart" id="chart-'+c.id+'" width="600" height="150"></canvas><div class="market-metrics"><div class="metric"><small>RSI (14)</small><strong id="rsi-'+c.id+'">—</strong></div><div class="metric"><small>EMA trend</small><strong id="trend-'+c.id+'">—</strong></div><div class="metric"><small>Tick sample</small><strong id="sample-'+c.id+'">0 / 60</strong></div></div><div class="signal"><b id="signal-'+c.id+'" class="wait">COLLECTING DATA</b><span id="reason-'+c.id+'">Need a price sample</span></div><div class="footnote" id="foot-'+c.id+'">'+c.model+' · Analysis only</div></article>').join('');
+ $('markets').innerHTML=configs.map(c=>'<article class="market" id="card-'+c.id+'"><div class="market-head"><div><h3>'+c.name+'</h3><div class="symbol" id="sym-'+c.id+'">Finding market symbol…</div><div class="contract-status" id="contract-'+c.id+'">Contract availability: not checked</div></div><span class="tag" id="kind-'+c.id+'">'+c.kind+'</span></div><div class="price-row"><div class="price" id="price-'+c.id+'">—</div><div class="change" id="move-'+c.id+'">Awaiting ticks</div></div><canvas class="chart" id="chart-'+c.id+'" width="600" height="150"></canvas><div class="market-metrics"><div class="metric"><small>RSI (14)</small><strong id="rsi-'+c.id+'">—</strong></div><div class="metric"><small>EMA trend</small><strong id="trend-'+c.id+'">—</strong></div><div class="metric"><small>Tick sample</small><strong id="sample-'+c.id+'">0 / 60</strong></div></div><div class="signal"><b id="signal-'+c.id+'" class="wait">COLLECTING DATA</b><span id="reason-'+c.id+'">Need a price sample</span></div><div class="footnote" id="foot-'+c.id+'">'+c.model+' · Analysis only</div></article>').join('');
 }
 function send(data){if(state.ws&&state.ws.readyState===1)state.ws.send(JSON.stringify(data));}
 function connect(){
@@ -42,19 +37,27 @@ function connect(){
  $('connectBtn').disabled=true;$('connectBtn').textContent='Connecting…';
  const ws=new WebSocket(WS_URL);
  state.ws=ws;
- ws.onopen=()=>{state.connected=true;setStatus(true,'Connected · Discovering markets');$('connectBtn').textContent='Live data connected';$('connectBtn').disabled=false;send({active_symbols:'brief',req_id:++state.req});};
- ws.onmessage=e=>{let d;try{d=JSON.parse(e.data)}catch(_){return}if(d.error){const failedReq=d.echo_req&&d.echo_req.req_id,failedMarket=state.contractRequests[failedReq];if(failedMarket){const el=$('contract-'+failedMarket);el.textContent='Contract availability: check failed · '+d.error.message;el.className='contract-status no';}setStatus(state.connected,'API response: '+d.error.message);return}if(d.msg_type==='active_symbols'){state.symbols=d.active_symbols||[];if(!state.symbols.length){setStatus(true,'Connected · No active symbols returned');return;}mapSymbols();setStatus(true,'Connected · '+state.symbols.length+' symbols loaded');}if(d.msg_type==='history')onHistory(d);if(d.msg_type==='contracts_for')onContracts(d);if(d.msg_type==='tick')onTick(d.tick);};
+ ws.onopen=()=>{state.connected=true;setStatus(true,'Connected · Discovering markets');$('connectBtn').textContent='Live data connected';$('connectBtn').disabled=false;send({active_symbols:'full',req_id:++state.req});};
+ ws.onmessage=e=>{let d;try{d=JSON.parse(e.data)}catch(_){return}if(d.error){const failedReq=d.echo_req&&d.echo_req.req_id,failedMarket=state.contractRequests[failedReq];if(failedMarket){const el=$('contract-'+failedMarket);el.textContent='Contract availability: check failed · '+d.error.message;el.className='contract-status no';}setStatus(state.connected,'API response: '+d.error.message);return}if(d.msg_type==='active_symbols'){state.symbols=d.active_symbols||[];if(!state.symbols.length){setStatus(true,'Connected · No active symbols returned');return;}mapSymbols();setStatus(true,'Connected · '+state.symbols.length+' symbols · '+configs.length+' volatility markets');}if(d.msg_type==='history')onHistory(d);if(d.msg_type==='contracts_for')onContracts(d);if(d.msg_type==='tick')onTick(d.tick);};
  ws.onerror=()=>{setStatus(false,'Connection error');$('connectBtn').disabled=false;$('connectBtn').textContent='Reconnect';};
  ws.onclose=()=>{state.connected=false;setStatus(false,'Disconnected');$('connectBtn').disabled=false;$('connectBtn').textContent='Reconnect';Object.values(state.markets).forEach(m=>m.sub=null);};
 }
 function setStatus(ok,msg){$('connectionDot').className='dot '+(ok?'live':'bad');$('connectionText').textContent=msg;}
 function mapSymbols(){
+ // Deriv's catalogue is the source of truth: include every active instrument named as a Volatility market.
+ const rows=state.symbols.filter(x=>(x.underlying_symbol_name||'').toLowerCase().includes('volatility')&&x.underlying_symbol);
+ rows.sort((a,b)=>(a.underlying_symbol_name||'').localeCompare(b.underlying_symbol_name||'',undefined,{numeric:true}));
+ configs=rows.map(x=>({id:'m-'+x.underlying_symbol.toLowerCase().replace(/[^a-z0-9]+/g,'-'),name:x.underlying_symbol_name,symbol:x.underlying_symbol,kind:'Checking contracts',model:'Live market research'}));
+ state.markets={};
  configs.forEach(c=>{
-  const m=state.markets[c.id];// The current Deriv active_symbols schema uses underlying_symbol and underlying_symbol_name (not symbol/display_name).
-  const found=state.symbols.find(x=>{const s=(x.underlying_symbol||x.symbol||'').toLowerCase(),n=(x.underlying_symbol_name||x.display_name||'').toLowerCase();return c.match.some(k=>s===k||n===k||n.includes(k));});
-  if(found){m.symbol=found.underlying_symbol||found.symbol;$('sym-'+c.id).textContent=(found.underlying_symbol_name||found.display_name||m.symbol)+' · '+m.symbol;$('contract-'+c.id).textContent='Contract availability: checking Deriv catalogue…';const historyReq=++state.req;state.historyRequests=state.historyRequests||{};state.historyRequests[historyReq]=m.id;send({ticks_history:found.symbol,count:60,end:'latest',style:'ticks',req_id:historyReq});send({ticks:found.symbol,subscribe:1});const req=++state.req;state.contractRequests[req]=m.id;send({contracts_for:found.symbol,req_id:req});}
-  else{$('sym-'+c.id).textContent='Not listed by active-symbols feed';$('contract-'+c.id).textContent='Contract availability: market not found';$('contract-'+c.id).className='contract-status no';$('foot-'+c.id).textContent='Symbol unavailable in current API catalogue';}
+  const m={...c,history:[],last:null,prevSignal:'',sub:null,contractVerified:false};state.markets[c.id]=m;
+  const historyReq=++state.req;state.historyRequests[historyReq]=m.id;
+  send({ticks_history:m.symbol,count:60,end:'latest',style:'ticks',req_id:historyReq});
+  send({ticks:m.symbol,subscribe:1});
+  const req=++state.req;state.contractRequests[req]=m.id;send({contracts_for:m.symbol,req_id:req});
  });
+ renderCards();$('onlineCount').textContent='0 / '+configs.length;
+ if(!configs.length)$('markets').innerHTML='<div class="panel empty">No active volatility markets were returned by Deriv.</div>';
 }
 function onHistory(d){
  const req=d.req_id||(d.echo_req&&d.echo_req.req_id),mId=state.historyRequests&&state.historyRequests[req];if(!mId)return;delete state.historyRequests[req];
@@ -64,11 +67,13 @@ function onContracts(d){
  const req=d.req_id||(d.echo_req&&d.echo_req.req_id),mId=state.contractRequests[req];if(!mId)return;
  const m=state.markets[mId],available=d.contracts_for&&Array.isArray(d.contracts_for.available)?d.contracts_for.available:[];
  const types=available.map(x=>x.contract_type);
- const supported=m.kind==='Accumulator'?types.includes('ACCU'):(types.includes('UPORDOWN')||(types.includes('CALL')&&types.includes('PUT')));
- const el=$('contract-'+m.id);
- if(supported){el.textContent='Contract availability: verified · '+(m.kind==='Accumulator'?'ACCU':'Rise/Fall');el.className='contract-status ok';m.contractVerified=true;}
- else{el.textContent='Contract availability: not offered for this symbol';el.className='contract-status no';m.contractVerified=false;}
- m.availableContracts=types;
+ const supportsAccumulator=types.includes('ACCU'),supportsRiseFall=types.includes('UPORDOWN')||(types.includes('CALL')&&types.includes('PUT'));
+ m.kind=supportsAccumulator?'Accumulator':supportsRiseFall?'Rise / Fall':(types.length?types.join(', '):'No listed contracts');
+ m.model=supportsAccumulator?'Range stability':supportsRiseFall?'Directional momentum':'Market monitoring';
+ const supported=supportsAccumulator||supportsRiseFall,el=$('contract-'+m.id);
+ if(supported){el.textContent='Contract availability: verified · '+(supportsAccumulator?'Accumulator':'Rise/Fall');el.className='contract-status ok';m.contractVerified=true;}
+ else{el.textContent=types.length?'Available contracts: '+types.join(', '):'No contracts returned for this symbol';el.className='contract-status no';m.contractVerified=false;}
+ m.availableContracts=types;$('kind-'+m.id).textContent=m.kind;$('foot-'+m.id).textContent=m.model+' · API-supported contracts only';
 }
 function onTick(t){
  const m=Object.values(state.markets).find(x=>x.symbol===t.symbol);if(!m)return;
@@ -81,7 +86,7 @@ function onTick(t){
  const move=$('move-'+m.id);move.textContent=(delta>=0?'+':'')+fmt(delta)+' latest tick';move.className='change '+(delta>=0?'up':'down');
  $('sample-'+m.id).textContent=Math.min(h.length,60)+' / 60';
  updateMetrics(m);drawChart(m);evaluate(m);
- $('onlineCount').textContent=configs.filter(c=>state.markets[c.id].history.length>0).length+' / 4';
+ $('onlineCount').textContent=configs.filter(c=>state.markets[c.id].history.length>0).length+' / '+configs.length;
 }
 function ema(values,period){if(values.length<period)return null;const k=2/(period+1);let v=values.slice(0,period).reduce((a,b)=>a+b,0)/period;for(let i=period;i<values.length;i++)v=values[i]*k+v*(1-k);return v;}
 function rsi(values,period){if(values.length<=period)return null;let gain=0,loss=0;for(let i=values.length-period;i<values.length;i++){const d=values[i]-values[i-1];if(d>0)gain+=d;else loss-=d;}if(loss===0)return 100;return 100-100/(1+gain/loss);}
