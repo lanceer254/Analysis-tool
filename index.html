@@ -79,7 +79,8 @@ function runAnalysis(){
   var tested=0,testHits=0;
   for(var tj=0;tj<test.length;tj++){var abs=split+tj;for(var plen=1;plen<=3;plen++){if(abs<plen)continue;var seq=rows.slice(abs-plen,abs).map(function(x){return x.digit}).join(""),lookup=train.slice(plen).reduce(function(acc,x,idx){var pos=idx+plen;var k=train.slice(pos-plen,pos).map(function(z){return z.digit}).join("");if(!acc[k])acc[k]={n:0,h:0};acc[k].n++;if(x.digit===d)acc[k].h++;return acc},{})[seq];if(lookup&&lookup.n>=3&&lookup.h/lookup.n>.10){tested++;if(test[tj].digit===d)testHits++;break}}}
   var testRate=test.length?test.filter(function(t){return t.digit===d}).length/test.length:0,patternValidation=tested?testHits/tested:0;
-  var accuracy=tested?patternValidation:testRate;\n  var hotness=Math.max(0,rate-baseline),consistency=directionAgreement*stability;
+  var accuracy=tested?patternValidation:testRate;
+  var hotness=Math.max(0,rate-baseline),consistency=directionAgreement*stability;
   var score=hotness*.45+consistency*.25+Math.max(0,patternBest)*.15+Math.max(0,patternValidation-.10)*.15;
   return {market:m,digit:d,rate:rate,dev:dev,consistency:consistency,patternBest:patternBest,patternValidation:patternValidation,accuracy:accuracy,patternSupport:patternSupport,patternLength:patternLength,score:score,hotness:hotness};
  }
