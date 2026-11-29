@@ -42,7 +42,7 @@ function connect(){
  const ws=new WebSocket('wss://ws.derivws.com/websockets/v3?app_id='+APP_ID);
  state.ws=ws;
  ws.onopen=()=>{state.connected=true;setStatus(true,'Connected · Discovering markets');$('connectBtn').textContent='Live data connected';$('connectBtn').disabled=false;send({active_symbols:'brief'});};
- ws.onmessage=e=>{let d;try{d=JSON.parse(e.data)}catch(_){return}if(d.error){setStatus(false,'API: '+d.error.message);return}if(d.msg_type==='active_symbols'){state.symbols=d.active_symbols||[];mapSymbols();}if(d.msg_type==='contracts_for')onContracts(d);if(d.msg_type==='tick')onTick(d.tick);};
+ ws.onmessage=e=>{let d;try{d=JSON.parse(e.data)}catch(_){return}if(d.error){const failedReq=d.echo_req&&d.echo_req.req_id,failedMarket=state.contractRequests[failedReq];if(failedMarket){const el=$('contract-'+failedMarket);el.textContent='Contract availability: check failed · '+d.error.message;el.className='contract-status no';}setStatus(state.connected,'API response: '+d.error.message);return}if(d.msg_type==='active_symbols'){state.symbols=d.active_symbols||[];mapSymbols();}if(d.msg_type==='contracts_for')onContracts(d);if(d.msg_type==='tick')onTick(d.tick);};
  ws.onerror=()=>{setStatus(false,'Connection error');$('connectBtn').disabled=false;$('connectBtn').textContent='Reconnect';};
  ws.onclose=()=>{state.connected=false;setStatus(false,'Disconnected');$('connectBtn').disabled=false;$('connectBtn').textContent='Reconnect';Object.values(state.markets).forEach(m=>m.sub=null);};
 }
