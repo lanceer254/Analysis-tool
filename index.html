@@ -69,10 +69,12 @@ function onContracts(d){
  const m=state.markets[mId],available=d.contracts_for&&Array.isArray(d.contracts_for.available)?d.contracts_for.available:[];
  const types=available.map(x=>x.contract_type);
  const supportsAccumulator=types.includes('ACCU'),supportsRiseFall=types.includes('UPORDOWN')||(types.includes('CALL')&&types.includes('PUT'));
- m.kind=supportsAccumulator?'Accumulator':supportsRiseFall?'Rise / Fall':(types.length?types.join(', '):'No listed contracts');
- m.model=supportsAccumulator?'Range stability':supportsRiseFall?'Directional momentum':'Market monitoring';
+ // Prefer directional analysis when Deriv confirms Rise/Fall; use Accumulator only when it is the supported alternative.
+ m.kind=supportsRiseFall?'Rise / Fall':supportsAccumulator?'Accumulator':(types.length?types.join(', '):'No listed contracts');
+ m.model=supportsRiseFall?'Directional momentum':supportsAccumulator?'Range stability':'Market monitoring';
  const supported=supportsAccumulator||supportsRiseFall,el=$('contract-'+m.id);
- if(supported){el.textContent='Contract availability: verified · '+(supportsAccumulator?'Accumulator':'Rise/Fall');el.className='contract-status ok';m.contractVerified=true;}
+ const supportedNames=[supportsRiseFall?'Rise / Fall':null,supportsAccumulator?'Accumulator':null].filter(Boolean);
+ if(supported){el.textContent='Verified contract types: '+supportedNames.join(' + ');el.className='contract-status ok';m.contractVerified=true;}
  else{el.textContent=types.length?'Available contracts: '+types.join(', '):'No contracts returned for this symbol';el.className='contract-status no';m.contractVerified=false;}
  m.availableContracts=types;refreshFocus();$('kind-'+m.id).textContent=m.kind;$('foot-'+m.id).textContent=m.model+' · API-supported contracts only';
 }
