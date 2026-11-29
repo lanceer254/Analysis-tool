@@ -13,7 +13,7 @@ The dashboard discovers symbols from Deriv's public `active_symbols` feed and su
 | Volatility 50 (1s) | Rise / Fall |
 | Volatility 75 | Accumulator |
 
-Exact symbol availability can change. The app matches display names/symbol codes from the live catalogue and reports when a requested market is not present.
+Exact symbol availability can change. The app matches display names/symbol codes from the live catalogue and requests `contracts_for` for each matched symbol. It reports whether ACCU or Rise/Fall is listed by Deriv for that symbol. A catalogue listing does not guarantee availability for every account or region.
 
 ## Run
 
@@ -24,6 +24,7 @@ For local testing, serve this directory with any static HTTP server (for example
 ## Current analysis
 
 - Live tick subscription and rolling price history
+- Per-symbol `contracts_for` checks to verify whether ACCU or Rise/Fall contracts are listed before treating the selected pairing as supported
 - 9/21 EMA trend comparison
 - 14-period RSI
 - Short-horizon momentum
