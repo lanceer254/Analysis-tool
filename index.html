@@ -159,7 +159,7 @@ function volumeFeatures(m){
  const nz=d.slice(-20).map(Math.abs).filter(x=>x>0).sort((a,b)=>a-b),typical=nz.length?nz[Math.floor(nz.length/2)]:0;if(!typical)return null;
  const move=k=>prices[n-1]-prices[n-1-k],pressure=k=>{let up=0,down=0;d.slice(-k).forEach(x=>{if(x>0)up++;else if(x<0)down++;});return{v:(up-down)/Math.max(1,up+down),active:up+down};};
  const p3=pressure(3),p5=pressure(5),p10=pressure(10),m3=move(3),m5=move(5),m10=move(10),sigma=Math.sqrt(d.slice(-20).reduce((a,x)=>a+x*x,0)/Math.max(1,Math.min(20,d.length))),scale=Math.max(sigma,typical*.5,1e-12),latest=times[n-1],activityNow=times.filter(t=>t>=latest-5).length,activityPrev=Math.max(1,times.filter(t=>t>=latest-10&&t<latest-5).length);
- return{pressure:p5.v,pressure3:p3.v,pressure5:p5.v,pressure10:p10.v,move3:m3,move5:m5,move10:m10,z3:m3/(scale*Math.sqrt(3)),z5:m5/(scale*Math.sqrt(5)),z10:m10/(scale*Math.sqrt(10)),burst:activityNow/activityPrev,activityNow,activityPrev,typical,scale,active5:p5.active};
+ const recentAbs=d.slice(-5).reduce((sum,x)=>sum+Math.abs(x),0),priorAbs=d.slice(-20,-10).reduce((sum,x)=>sum+Math.abs(x),0);return{pressure:p5.v,pressure3:p3.v,pressure5:p5.v,pressure10:p10.v,move3:m3,move5:m5,move10:m10,recentMove:m5,recentAbs,priorAbs,flow:p5.v/5,z3:m3/(scale*Math.sqrt(3)),z5:m5/(scale*Math.sqrt(5)),z10:m10/(scale*Math.sqrt(10)),burst:activityNow/activityPrev,activityNow,activityPrev,typical,scale,active5:p5.active};
 }
 function updateMetrics(m){const f=volumeFeatures(m);$('activity-'+m.id).textContent=f?f.activityNow+' ticks / 5s':'—';$('trend-'+m.id).textContent=f?(f.pressure5>0?'UP '+Math.round(f.pressure5*100)+'%':f.pressure5<0?'DOWN '+Math.round(-f.pressure5*100)+'%':'Balanced'):'Building sample';}
 function onCandleHistory(d){
