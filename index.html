@@ -95,7 +95,7 @@ function onTick(t){
  const h=m.history,delta=h.length>1?p-h[h.length-2].price:0;
  const move=$('move-'+m.id);move.textContent=(delta>=0?'+':'')+fmt(delta)+' latest tick';move.className='change '+(delta>=0?'up':'down');
  $('sample-'+m.id).textContent=Math.min(h.length,60)+' / 60';
- updateMetrics(m);drawChart(m);if(state.ticks%5===0)refreshFocus();evaluate(m);updateTrendMemoryRow(m);
+ updateMetrics(m);drawChart(m);if(state.ticks%5===0)refreshFocus();evaluate(m);if(state.ticks%5===0)updateTrendMemoryRow(m);
  $('onlineCount').textContent=configs.filter(c=>state.markets[c.id].history.length>0).length+' / '+configs.length;
 }
 const RISE_FALL_MARKETS=['Volatility 25 Index','Volatility 50 Index','Volatility 75 Index','Volatility 100 Index','Volatility 25 (1s) Index','Volatility 75 (1s) Index'];
@@ -153,7 +153,7 @@ function openMemoryDb(){if(!('indexedDB'in window))return Promise.resolve(null);
 function cacheTickHistory(m){openMemoryDb().then(db=>{if(!db||!m.history)return;try{db.transaction('series','readwrite').objectStore('series').put({symbol:m.symbol,market:m.name,updated:Date.now(),ticks:m.history.slice(-5000)});}catch(_){}});}
 function loadCachedHistory(symbol){return openMemoryDb().then(db=>new Promise(resolve=>{if(!db)return resolve(null);try{const req=db.transaction('series','readonly').objectStore('series').get(symbol);req.onsuccess=()=>resolve(req.result&&req.result.ticks||null);req.onerror=()=>resolve(null);}catch(_){resolve(null);}}));}
 function volumeFeatures(m){
- const h=m.history||[],n=h.length;if(n<30)return null;const prices=h.map(x=>x.price),times=h.map(x=>x.time);
+ const h=(m.history||[]).slice(-60),n=h.length;if(n<30)return null;const prices=h.map(x=>x.price),times=h.map(x=>x.time);
  let up=0,down=0;for(let i=1;i<n;i++){if(prices[i]>prices[i-1])up++;else if(prices[i]<prices[i-1])down++;}
  const net=up-down,total=up+down,latest=times[n-1],activityNow=times.filter(t=>t>=latest-5).length,activityPrev=Math.max(1,times.filter(t=>t>=latest-10&&t<latest-5).length),burst=activityNow/activityPrev,pressure=total?net/total:0,flow=net/Math.max(1,n-1),recentMove=prices[n-1]-prices[n-6],recentAbs=prices.slice(-6).reduce((sum,p,i,a)=>sum+(i?Math.abs(p-a[i-1]):0),0),priorAbs=prices.slice(-20,-10).reduce((sum,p,i,a)=>sum+(i?Math.abs(p-a[i-1]):0),0);
  let weighted=0,weights=0;for(let i=1;i<n;i++){const delta=prices[i]-prices[i-1],weight=1+(times[i]!==times[i-1]?1:0);weighted+=delta*weight;weights+=weight;}
