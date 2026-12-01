@@ -25,7 +25,7 @@ const WS_URL='wss://api.derivws.com/trading/v1/options/ws/public';
 // Volatility instruments are populated from Deriv's live active_symbols catalogue.
 let configs=[];
 const FOCUS_LIMIT=6;
-const state={ws:null,connected:false,markets:{},ticks:0,logs:[],symbols:[],req:0,contractRequests:{},historyRequests:{},candleHistoryRequests:{},reconnectTimer:null,heartbeatTimer:null,watchdogTimer:null,reconnectAttempts:0,lastMessageAt:0,lab:{pending:[]}};
+const state={ws:null,connected:false,markets:{},ticks:0,logs:[],symbols:[],req:0,contractRequests:{},historyRequests:{},candleHistoryRequests:{},reconnectTimer:null,heartbeatTimer:null,watchdogTimer:null,reconnectAttempts:0,lastMessageAt:0};
 const $=id=>document.getElementById(id);
 const fmt=n=>Number(n).toLocaleString(undefined,{maximumFractionDigits:5});
 function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
@@ -100,7 +100,7 @@ function onTick(t){
  $('price-'+m.id).textContent=fmt(p);
  const h=m.history,delta=h.length>1?p-h[h.length-2].price:0;
  const move=$('move-'+m.id);move.textContent=(delta>=0?'+':'')+fmt(delta)+' latest tick';move.className='change '+(delta>=0?'up':'down');
- $('sample-'+m.id).textContent=Math.min(h.length,60)+' / 60';
+ $('sample-'+m.id).textContent=Math.min(h.length,5000)+' / 5,000';
  updateMetrics(m);drawChart(m);if(state.ticks%5===0)refreshFocus();evaluate(m);if(state.ticks%5===0)updateTrendMemoryRow(m);
  $('onlineCount').textContent=configs.filter(c=>state.markets[c.id].history.length>0).length+' / '+configs.length;
 }
@@ -145,7 +145,7 @@ function trendLabel(result){if(!result)return'WARMING UP';return result.trend;}
 function memoryOutcomeText(o){return o&&o.n?o.up.toFixed(0)+'% up · '+o.down.toFixed(0)+'% down · '+o.flat.toFixed(0)+'% flat ('+o.n+')':'—';}
 function updateTrendMemoryRow(m){
  const tbody=$('memoryBody');if(!tbody)return;const all=Object.values(state.markets).filter(x=>x.name&&RISE_FALL_MARKETS.includes(x.name));if(!all.length)return;
- tbody.innerHTML=all.map(x=>{const r=trendMemoryResult(x),samples=(memorySamplesByMarket[x.id]||[]).length;return '<tr><td>'+escapeHtml(x.name)+'</td><td>'+escapeHtml(trendLabel(r))+'</td><td>'+samples.toLocaleString()+' patterns · '+(x.history||[]).length.toLocaleString()+' ticks</td><td>'+ (r&&r.matches?r.matches+' · '+r.similarity.toFixed(0)+'% similarity':'—')+'</td><td>'+memoryOutcomeText(r&&r.outcomes[5])+'</td><td>'+memoryOutcomeText(r&&r.outcomes[10])+'</td><td>'+memoryOutcomeText(r&&r.outcomes[20])+'</td></tr>';}).join('');
+ tbody.innerHTML=all.map(x=>{const r=trendMemoryResult(x),samples=(memorySamplesByMarket[x.id]||[]).length;return '<tr><td>'+escapeHtml(x.name)+'</td><td>'+escapeHtml(trendLabel(r))+'</td><td>'+samples.toLocaleString()+' patterns · '+(x.history||[]).length.toLocaleString()+' ticks</td><td>'+ (r&&r.matches?(r.isClose?r.closeMatches+' close · '+r.similarity.toFixed(0)+'% similarity':r.matches+' nearest · weak match · '+r.similarity.toFixed(0)+'% similarity'):'—')+'</td><td>'+memoryOutcomeText(r&&r.outcomes[5])+'</td><td>'+memoryOutcomeText(r&&r.outcomes[10])+'</td><td>'+memoryOutcomeText(r&&r.outcomes[20])+'</td></tr>';}).join('');
  const warm=all.filter(x=>(memorySamplesByMarket[x.id]||[]).length>0).length;$('memoryStatus').textContent=warm+' / '+all.length+' markets memorized · past-only matching';
 }
 function renderTrendMemory(){if(!$('memoryBody'))return;const all=Object.values(state.markets).filter(x=>x.name&&RISE_FALL_MARKETS.includes(x.name));if(!all.length){$('memoryBody').innerHTML='<tr><td colspan="7" class="empty">Awaiting symbol catalogue…</td></tr>';return;}updateTrendMemoryRow(all[0]);}
