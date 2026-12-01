@@ -30,6 +30,8 @@ const $=id=>document.getElementById(id);
 const fmt=n=>Number(n).toLocaleString(undefined,{maximumFractionDigits:5});
 function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
 function renderCards(){
+ // Final display whitelist: no unselected volatility market can render in the dashboard.
+ configs=configs.filter(c=>RISE_FALL_MARKETS.includes(c.name));
  $('markets').innerHTML=configs.map(c=>'<article class="market" id="card-'+c.id+'"><div class="market-head"><div><h3>'+c.name+'</h3><div class="symbol" id="sym-'+c.id+'">Finding market symbol…</div><div class="contract-status" id="contract-'+c.id+'">Contract availability: not checked</div></div><span class="tag" id="kind-'+c.id+'">'+c.kind+'</span></div><div class="price-row"><div class="price" id="price-'+c.id+'">—</div><div class="change" id="move-'+c.id+'">Awaiting ticks</div></div><canvas class="chart" id="chart-'+c.id+'" width="600" height="150"></canvas><div class="market-metrics"><div class="metric"><small>RSI (14)</small><strong id="rsi-'+c.id+'">—</strong></div><div class="metric"><small>EMA trend</small><strong id="trend-'+c.id+'">—</strong></div><div class="metric"><small>Tick sample</small><strong id="sample-'+c.id+'">0 / 60</strong></div></div><div class="signal"><b id="signal-'+c.id+'" class="wait">COLLECTING DATA</b><span id="reason-'+c.id+'">Need a price sample</span></div><div class="footnote" id="foot-'+c.id+'">'+c.model+' · Analysis only</div></article>').join('');
 }
 function send(data){if(state.ws&&state.ws.readyState===1)state.ws.send(JSON.stringify(data));}
