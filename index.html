@@ -114,7 +114,7 @@ function memoryFeatures(history,endIndex){
  if(endIndex<25)return null;const h=history.slice(Math.max(0,endIndex-20),endIndex+1),prices=h.map(x=>x.price),times=h.map(x=>x.time);if(prices.length<21)return null;
  const diffs=[];for(let i=1;i<prices.length;i++)diffs.push(prices[i]-prices[i-1]);
  const mean=diffs.reduce((a,b)=>a+b,0)/diffs.length,variance=diffs.reduce((a,b)=>a+(b-mean)**2,0)/diffs.length,sd=Math.sqrt(variance)||1e-12;
- const norm=(a,b)=>((prices[prices.length-1]-prices[prices.length-1-b])/sd);
+ const norm=(a,b)=>((prices[prices.length-1]-prices[prices.length-1-b])/(sd*Math.sqrt(b)));
  let up=0,down=0,persist=0,reversals=0,prevDir=0;for(let i=1;i<prices.length;i++){const d=prices[i]-prices[i-1],dir=d>0?1:d<0?-1:0;if(dir>0)up++;else if(dir<0)down++;if(dir&&prevDir){if(dir===prevDir)persist++;else reversals++;}if(dir)prevDir=dir;}
  const recentTimes=times.slice(-5),priorTimes=times.slice(-10,-5),activity=(arr)=>arr.length>1?arr.length/Math.max(1,arr[arr.length-1]-arr[0]):arr.length;
  const recentActivity=activity(recentTimes),priorActivity=activity(priorTimes),activityRatio=recentActivity/Math.max(.01,priorActivity);
@@ -138,7 +138,7 @@ function trendMemoryResult(m){
  const cutoff=near.length?near[Math.min(near.length-1,29)].distance:Infinity,matched=near.filter(x=>x.distance<=cutoff&&x.distance<1.25);const use=matched.length>=8?matched:near.slice(0,Math.min(20,near.length));
  const outcomes={};MEMORY_HORIZONS.forEach(k=>{const tally={UP:0,DOWN:0,FLAT:0};use.forEach(x=>tally[x.sample.outcomes[k]]++);const n=use.length,up=n?tally.UP/n*100:0,down=n?tally.DOWN/n*100:0,flat=n?tally.FLAT/n*100:0;outcomes[k]={...tally,n,up,down,flat,dominant:up>down?'UP':down>up?'DOWN':'MIXED'};});
  const momentum=cur.features.slice(0,3).reduce((a,b)=>a+b,0)/3,p=cur.features[3],trend=Math.abs(momentum)<.25?'RANGE':momentum>0&&p>0.08?'UPTREND':momentum<0&&p<-.08?'DOWNTREND':'TRANSITION';
- return{matches:use.length,trend,momentum,pressure:p,outcomes,similarity:use.length?Math.max(0,100-(use.reduce((a,x)=>a+x.distance,0)/use.length)*45):0};
+ return{matches:use.length,trend,momentum,pressure:p,outcomes,similarity:use.length?Math.max(0,Math.min(100,100*Math.exp(-(use.reduce((a,x)=>a+x.distance,0)/use.length)))):0};
 }
 function trendLabel(result){if(!result)return'WARMING UP';return result.trend;}
 function memoryOutcomeText(o){return o&&o.n?o.up.toFixed(0)+'% up · '+o.down.toFixed(0)+'% down · '+o.flat.toFixed(0)+'% flat ('+o.n+')':'—';}
