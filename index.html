@@ -118,7 +118,7 @@ function memoryFeatures(history,endIndex){
  let up=0,down=0,persist=0,reversals=0,prevDir=0;for(let i=1;i<prices.length;i++){const d=prices[i]-prices[i-1],dir=d>0?1:d<0?-1:0;if(dir>0)up++;else if(dir<0)down++;if(dir&&prevDir){if(dir===prevDir)persist++;else reversals++;}if(dir)prevDir=dir;}
  const recentTimes=times.slice(-5),priorTimes=times.slice(-10,-5),activity=(arr)=>arr.length>1?arr.length/Math.max(1,arr[arr.length-1]-arr[0]):arr.length;
  const recentActivity=activity(recentTimes),priorActivity=activity(priorTimes),activityRatio=recentActivity/Math.max(.01,priorActivity);
- const recentVol=Math.sqrt(diffs.slice(-10).reduce((a,b)=>a+b*b,0)/10),priorVol=Math.sqrt(diffs.slice(-10,-0||undefined).reduce((a,b)=>a+b*b,0)/10);
+ const recentVol=Math.sqrt(diffs.slice(-10).reduce((a,b)=>a+b*b,0)/10),priorVol=Math.sqrt(diffs.slice(-20,-10).reduce((a,b)=>a+b*b,0)/10);
  const features=[norm(0,5),norm(0,10),norm(0,20),(up-down)/20,persist/19,reversals/19,Math.log(Math.max(.05,Math.min(20,activityRatio))),Math.log(Math.max(.05,Math.min(20,(recentVol+1e-12)/(priorVol+1e-12))))];
  return features.every(Number.isFinite)?{features,sd,up,down,persist,reversals,activityRatio,recentVol,priorVol}:null;
 }
