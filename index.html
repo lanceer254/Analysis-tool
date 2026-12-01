@@ -158,7 +158,7 @@ function refreshFocus(){
 function renderFocusCards(items){
  if(!$('focusList'))return;
  $('focusList').innerHTML=items.length?items.map((m,i)=>{
-  const sig=m.focusSignal||'COLLECTING DATA',cls=sig==='UPWARD BIAS'?'up':sig==='DOWNWARD BIAS'?'down':'wait';
+  const sig=m.focusSignal||'COLLECTING DATA',cls=sig==='RISE'?'up':sig==='FALL'?'down':'wait';
   const detail=m.focusReason||'Waiting for enough live ticks to calculate a signal';
   const score=m.focusScore||0;
   return '<article class="focus-card"><div class="focus-card-top"><span class="focus-rank">#'+(i+1)+' · FOCUS</span><span class="tag">'+escapeHtml(m.kind)+'</span></div><div class="focus-market">'+escapeHtml(m.name)+'</div><div class="focus-signal '+cls+'">'+escapeHtml(sig)+'</div><div class="focus-detail">'+escapeHtml(detail)+'</div><div class="focus-meta"><span>Research suitability</span><b>'+score+'/100</b></div><div class="focus-meter"><span style="width:'+Math.max(0,Math.min(100,score))+'%"></span></div></article>';
@@ -171,8 +171,8 @@ function evaluate(m){
  const r=rsi(v,14),fast=ema(v,9),slow=ema(v,21),last=v[v.length-1],prior=v[v.length-6],momentum=(last-prior)/(Math.abs(prior)||1)*100;
  let signal='NO CLEAR EDGE',why='Indicators are mixed',conf=0;
  if(m.kind==='Rise / Fall'){
-  if(fast>slow&&momentum>0&&r>52&&r<72){signal='UPWARD BIAS';why='EMA alignment + positive momentum';conf=Math.min(78,52+Math.abs(momentum)*90+(r-52)*.35);}
-  else if(fast<slow&&momentum<0&&r<48&&r>28){signal='DOWNWARD BIAS';why='EMA alignment + negative momentum';conf=Math.min(78,52+Math.abs(momentum)*90+(48-r)*.35);}
+  if(fast>slow&&momentum>0&&r>52&&r<72){signal='RISE';why='EMA alignment + positive momentum';conf=Math.min(78,52+Math.abs(momentum)*90+(r-52)*.35);}
+  else if(fast<slow&&momentum<0&&r<48&&r>28){signal='FALL';why='EMA alignment + negative momentum';conf=Math.min(78,52+Math.abs(momentum)*90+(48-r)*.35);}
   else{why='Trend, momentum and RSI do not fully agree';}
  }else{
   const recent=v.slice(-20),mean=recent.reduce((a,b)=>a+b,0)/recent.length,sd=Math.sqrt(recent.reduce((a,b)=>a+(b-mean)**2,0)/recent.length),width=sd/(Math.abs(mean)||1)*100;
@@ -180,12 +180,12 @@ function evaluate(m){
   if(width<.035&&!outside){signal='RANGE STABILITY';why='Recent dispersion is relatively contained';conf= Math.min(72,50+(0.035-width)*250);}
   else{signal='RANGE UNSTABLE';why='Recent price dispersion is elevated';conf=0;}
  }
- m.focusSignal=signal;m.focusReason=why+(conf?' · '+Math.round(conf)+'% model score':'');const el=$('signal-'+m.id);el.textContent=signal;el.className=signal==='UPWARD BIAS'?'up':signal==='DOWNWARD BIAS'?'down':'wait';$('reason-'+m.id).textContent=m.focusReason;renderFocusCards(Object.values(state.markets).filter(x=>x.isFocused).sort((a,b)=>b.focusScore-a.focusScore));
- const signature=signal+'|'+why;if(signature!==m.prevSignal){m.prevSignal=signature;if(signal!=='NO CLEAR EDGE'&&signal!=='RANGE UNSTABLE'&&!m.pending)addLog(m,signal,conf,last);}
+ m.focusSignal=signal;m.focusReason=why+(conf?' · '+Math.round(conf)+'% model score':'');const el=$('signal-'+m.id);el.textContent=signal;el.className=signal==='RISE'?'up':signal==='FALL'?'down':'wait';$('reason-'+m.id).textContent=m.focusReason;renderFocusCards(Object.values(state.markets).filter(x=>x.isFocused).sort((a,b)=>b.focusScore-a.focusScore));
+ const signature=signal+'|'+why;if(signature!==m.prevSignal){m.prevSignal=signature;if((signal==='RISE'||signal==='FALL')&&!m.pending)addLog(m,signal,conf,last);}
 }
 function addLog(m,s,c,p){
  const item={time:new Date().toLocaleTimeString(),market:m.name,model:m.kind,signal:s,confidence:Math.round(c)+'%',price:fmt(p),outcome:'PENDING'};
- item.direction=s==='UPWARD BIAS'?'UP':'DOWN';item.remaining=5;item.entry=p;
+ item.direction=s==='RISE'?'UP':'DOWN';item.remaining=5;item.entry=p;
  m.pending=item;state.logs.unshift(item);if(state.logs.length>60)state.logs.pop();saveLabState();renderLog();
 }
 function trackOutcome(m,p){
