@@ -43,20 +43,27 @@ ws.onerror=()=>{setStatus(false,'Connection error · reconnecting');};
 ws.onclose=()=>{if(state.ws===ws)state.ws=null;state.connected=false;stopConnectionTimers();setStatus(false,'Disconnected · automatic reconnect enabled');Object.values(state.markets).forEach(m=>m.sub=null);$('connectBtn').disabled=false;$('connectBtn').textContent='Reconnect';scheduleReconnect();};}
 function setStatus(ok,msg){$('connectionDot').className='dot '+(ok?'live':'bad');$('connectionText').textContent=msg;}
 function mapSymbols(){
- // Deriv's catalogue is the source of truth: include every active instrument named as a Volatility market.
+ // API catalogue is authoritative. Reuse prior state for matching symbols across reconnects.
+ const previous=state.markets||{};
  const rows=state.symbols.filter(x=>(x.underlying_symbol_name||'').toLowerCase().includes('volatility')&&x.underlying_symbol);
  rows.sort((a,b)=>(a.underlying_symbol_name||'').localeCompare(b.underlying_symbol_name||'',undefined,{numeric:true}));
  configs=rows.map(x=>({id:'m-'+x.underlying_symbol.toLowerCase().replace(/[^a-z0-9]+/g,'-'),name:x.underlying_symbol_name,symbol:x.underlying_symbol,kind:'Checking contracts',model:'Live market research'}));
  state.markets={};
  configs.forEach(c=>{
-  const m={...c,history:[],last:null,prevSignal:'',sub:null,contractVerified:false,isFocused:false,focusScore:0};state.markets[c.id]=m;
+  const old=previous[c.id];
+  const m=old&&old.symbol===c.symbol?Object.assign(old,c,{sub:null}):{...c,history:[],last:null,prevSignal:'',sub:null,contractVerified:false,isFocused:false,focusScore:0};
+  state.markets[c.id]=m;
   const historyReq=++state.req;state.historyRequests[historyReq]=m.id;
   send({ticks_history:m.symbol,count:60,end:'latest',style:'ticks',req_id:historyReq});
   send({ticks:m.symbol,subscribe:1});
   const req=++state.req;state.contractRequests[req]=m.id;send({contracts_for:m.symbol,req_id:req});
  });
- renderCards();$('onlineCount').textContent='0 / '+configs.length;
+ renderCards();
+ let online=0;
+ configs.forEach(c=>{const m=state.markets[c.id];if(m.history.length)online++;if(m.last!==null){$('price-'+m.id).textContent=fmt(m.last);$('sample-'+m.id).textContent=Math.min(m.history.length,60)+' / 60';updateMetrics(m);drawChart(m);}});
+ $('onlineCount').textContent=online+' / '+configs.length;
  if(!configs.length)$('markets').innerHTML='<div class="panel empty">No active volatility markets were returned by Deriv.</div>';
+ refreshFocus();
 }
 function onHistory(d){
  const req=d.req_id||(d.echo_req&&d.echo_req.req_id),mId=state.historyRequests&&state.historyRequests[req];if(!mId)return;delete state.historyRequests[req];
