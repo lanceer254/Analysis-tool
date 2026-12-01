@@ -11,9 +11,9 @@
 </head>
 <body><main class="shell">
 <header class="top"><div class="brand"><div class="logo">V</div><div><div class="eyebrow">DERIV MARKET INTELLIGENCE</div><h1>VOLATILITY LAB <span style="color:var(--muted);font-weight:400">/ ANALYSIS</span></h1></div></div><div class="status"><i class="dot" id="connectionDot"></i><span id="connectionText">Disconnected</span><span>·</span><span id="clock">--:--:--</span></div><div class="actions"><button class="btn" id="connectBtn">Connect live data</button><button class="btn" id="clearBtn">Clear signal log</button></div></header>
-<section class="hero"><div class="panel"><div class="eyebrow">RESEARCH DESK · BUILD 01</div><h2>Read the market. Measure the edge.</h2><p>Live tick monitoring and transparent Rise/Fall signal research across six selected volatility markets. Signals are analytical observations, not trade instructions.</p></div><div class="hero-stats"><div class="stat"><small>Markets online</small><strong id="onlineCount">Waiting for API</strong></div><div class="stat"><small>Ticks received</small><strong id="tickCount">0</strong></div><div class="stat"><small>Signals logged</small><strong id="signalCount">0</strong></div></div></section>
+<section class="hero"><div class="panel"><div class="eyebrow">RESEARCH DESK · BUILD 01</div><h2>Read the market. Measure the edge.</h2><p>Live historical mirroring, pattern memory and trend context across six selected volatility markets. Trend observations are research, not trade instructions.</p></div><div class="hero-stats"><div class="stat"><small>Markets online</small><strong id="onlineCount">Waiting for API</strong></div><div class="stat"><small>Ticks received</small><strong id="tickCount">0</strong></div><div class="stat"><small>Signals logged</small><strong id="signalCount">0</strong></div></div></section>
 <div class="section-head"><h2>SELECTED RISE / FALL MARKETS</h2><span class="muted">Only the six chosen markets are displayed</span></div><section class="grid" id="markets"></section>
-<section class="panel section" id="signalLab"><div class="section-head"><h2>RISE / FALL SIGNAL LAB</h2><span class="muted">Strategy tournament · live forward checks · 5-tick horizon</span></div><p class="muted">All six selected markets are tested for Rise/Fall. Each triggered strategy call is checked against the price after five subsequent ticks on that same market. A tie is not counted as aligned. Rankings use completed outcomes only; samples under 10 remain provisional. Heuristic scores are not probabilities.</p><div class="table-wrap"><table><thead><tr><th>RANK</th><th>STRATEGY</th><th>CALLS</th><th>ALIGNED</th><th>HIT RATE</th><th>STATUS</th></tr></thead><tbody id="labBody"><tr><td colspan="6" class="empty">Collecting market ticks to test strategies…</td></tr></tbody></table></div><div class="section-head" style="margin-top:18px"><h2>VOLATILITY RESEARCH</h2><span class="muted">Selected Rise/Fall markets · model comparison</span></div><div id="volLab" class="vol-lab muted">Market data warming up…</div></section><section class="panel section"><div class="section-head"><h2>Signal research log</h2><span class="muted" id="logHint">Signals are recorded when a model state changes</span></div><div class="table-wrap"><table><thead><tr><th>TIME</th><th>MARKET</th><th>MODEL</th><th>OBSERVATION</th><th>HEURISTIC SCORE</th><th>ENTRY PRICE</th><th>FORWARD CHECK</th></tr></thead><tbody id="logBody"><tr><td colspan="7" class="empty">Waiting for live market data.</td></tr></tbody></table></div></section>
+<section class="panel section" id="trendMemory"><div class="section-head"><h2>HISTORICAL TREND MEMORY</h2><span class="muted" id="memoryStatus">Waiting for historical warm-up</span></div><p class="muted">Historical ticks are used to build pattern memory. Current conditions are compared with earlier patterns; outcomes are measured only from ticks that occurred after each historical pattern. Similar cases are descriptive evidence, not guaranteed forecasts.</p><div class="table-wrap"><table><thead><tr><th>MARKET</th><th>LIVE TREND</th><th>HISTORY</th><th>SIMILAR CASES</th><th>5-TICK OUTCOME</th><th>10-TICK OUTCOME</th><th>20-TICK OUTCOME</th></tr></thead><tbody id="memoryBody"><tr><td colspan="7" class="empty">Loading market history and building pattern memory…</td></tr></tbody></table></div><p class="footnote">Historical warm-up: up to 5,000 ticks per selected market. Pattern matching uses past-only features and future ticks solely to label outcomes. Local browser storage is used for tick history caching.</p></section></section><section class="panel section"><div class="section-head"><h2>Signal research log</h2><span class="muted" id="logHint">Signals are recorded when a model state changes</span></div><div class="table-wrap"><table><thead><tr><th>TIME</th><th>MARKET</th><th>MODEL</th><th>OBSERVATION</th><th>HEURISTIC SCORE</th><th>ENTRY PRICE</th><th>FORWARD CHECK</th></tr></thead><tbody id="logBody"><tr><td colspan="7" class="empty">Waiting for live market data.</td></tr></tbody></table></div></section>
 <div class="notice"><b>Risk & methodology:</b> Synthetic indices are algorithmically generated. Heuristic scores are not probabilities, and indicator patterns do not establish a predictive edge. This dashboard does not execute trades. Contract availability and terms must be confirmed in your Deriv account. Historical and out-of-sample validation are required before relying on any model.</div>
 <footer class="footer"><span>VOLATILITY LAB · LIVE MARKET RESEARCH</span><span>Public market data · No account token required</span></footer>
 </main>
@@ -32,7 +32,7 @@ function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':
 function renderCards(){
  // Final display whitelist: no unselected volatility market can render in the dashboard.
  configs=configs.filter(c=>RISE_FALL_MARKETS.includes(c.name));
- $('markets').innerHTML=configs.map(c=>'<article class="market" id="card-'+c.id+'"><div class="market-head"><div><h3>'+c.name+'</h3><div class="symbol" id="sym-'+c.id+'">Symbol: '+escapeHtml(c.symbol)+'</div><div class="contract-status" id="contract-'+c.id+'">Checking Rise / Fall availability…</div></div><span class="tag" id="kind-'+c.id+'">'+c.kind+'</span></div><div class="price-row"><div class="price" id="price-'+c.id+'">—</div><div class="change" id="move-'+c.id+'">Awaiting ticks</div></div><canvas class="chart" id="chart-'+c.id+'" width="600" height="150"></canvas><div class="market-metrics"><div class="metric"><small>Tick activity</small><strong id="rsi-'+c.id+'">—</strong></div><div class="metric"><small>Tick pressure</small><strong id="trend-'+c.id+'">—</strong></div><div class="metric"><small>Tick sample</small><strong id="sample-'+c.id+'">0 / 60</strong></div></div><div class="signal"><b id="signal-'+c.id+'" class="wait">COLLECTING DATA</b><span id="reason-'+c.id+'">Need a price sample</span></div><div class="footnote" id="foot-'+c.id+'">'+c.model+' · Analysis only</div></article>').join('');
+ $('markets').innerHTML=configs.map(c=>'<article class="market" id="card-'+c.id+'"><div class="market-head"><div><h3>'+c.name+'</h3><div class="symbol" id="sym-'+c.id+'">Symbol: '+escapeHtml(c.symbol)+'</div><div class="contract-status" id="contract-'+c.id+'">Checking Rise / Fall availability…</div></div><span class="tag" id="kind-'+c.id+'">'+c.kind+'</span></div><div class="price-row"><div class="price" id="price-'+c.id+'">—</div><div class="change" id="move-'+c.id+'">Awaiting ticks</div></div><canvas class="chart" id="chart-'+c.id+'" width="600" height="150"></canvas><div class="market-metrics"><div class="metric"><small>Tick activity (5s)</small><strong id="rsi-'+c.id+'">—</strong></div><div class="metric"><small>Tick pressure</small><strong id="trend-'+c.id+'">—</strong></div><div class="metric"><small>History buffer</small><strong id="sample-'+c.id+'">0 / 60</strong></div></div><div class="signal"><b id="signal-'+c.id+'" class="wait">COLLECTING DATA</b><span id="reason-'+c.id+'">Need a price sample</span></div><div class="footnote" id="foot-'+c.id+'">'+c.model+' · Analysis only</div></article>').join('');
 }
 function send(data){if(state.ws&&state.ws.readyState===1)state.ws.send(JSON.stringify(data));}
 function stopConnectionTimers(){if(state.heartbeatTimer){clearInterval(state.heartbeatTimer);state.heartbeatTimer=null;}if(state.watchdogTimer){clearInterval(state.watchdogTimer);state.watchdogTimer=null;}}
@@ -56,7 +56,7 @@ function mapSymbols(){
   const m=old&&old.symbol===c.symbol?Object.assign(old,c,{sub:null}):{...c,history:[],last:null,prevSignal:'',sub:null,contractVerified:false,isFocused:false,focusScore:0};
   m.liveTicks=[];m.tickCount=0;state.markets[c.id]=m;
   const historyReq=++state.req;state.historyRequests[historyReq]=m.id;
-  send({ticks_history:m.symbol,count:60,end:'latest',style:'ticks',req_id:historyReq});
+  send({ticks_history:m.symbol,count:5000,end:'latest',style:'ticks',req_id:historyReq});
   const candleReq=++state.req;state.candleHistoryRequests[candleReq]=m.id;
   send({ticks_history:m.symbol,count:60,end:'latest',style:'candles',granularity:60,req_id:candleReq});
   send({ticks:m.symbol,subscribe:1});
@@ -71,7 +71,7 @@ function mapSymbols(){
 }
 function onHistory(d){
  const req=d.req_id||(d.echo_req&&d.echo_req.req_id),mId=state.historyRequests&&state.historyRequests[req];if(!mId)return;delete state.historyRequests[req];
- const m=state.markets[mId],prices=d.history&&d.history.prices||[],times=d.history&&d.history.times||[];const rows=prices.map((price,i)=>({price:Number(price),time:Number(times[i])})).filter(x=>Number.isFinite(x.price)&&Number.isFinite(x.time));const live=m.liveTicks||[];m.history=rows.concat(live).sort((a,b)=>a.time-b.time).slice(-180);m.liveTicks=[];if(m.history.length){m.last=m.history[m.history.length-1].price;$('sample-'+m.id).textContent=Math.min(m.history.length,60)+' / 60';$('price-'+m.id).textContent=fmt(m.last);updateMetrics(m);drawChart(m);$('reason-'+m.id).textContent='Historical warm-up merged with live ticks';}
+ const m=state.markets[mId],prices=d.history&&d.history.prices||[],times=d.history&&d.history.times||[];const rows=prices.map((price,i)=>({price:Number(price),time:Number(times[i])})).filter(x=>Number.isFinite(x.price)&&Number.isFinite(x.time));const live=m.liveTicks||[];m.history=rows.concat(live).sort((a,b)=>a.time-b.time).slice(-5000);m.liveTicks=[];buildTrendMemory(m);cacheTickHistory(m);if(m.history.length){m.last=m.history[m.history.length-1].price;buildTrendMemory(m);$('sample-'+m.id).textContent=Math.min(m.history.length,60)+' / 60';$('price-'+m.id).textContent=fmt(m.last);updateMetrics(m);drawChart(m);$('reason-'+m.id).textContent='Historical warm-up merged with live ticks';}
 }
 function onContracts(d){
  const req=d.req_id||(d.echo_req&&d.echo_req.req_id),mId=state.contractRequests[req];if(!mId)return;
@@ -89,25 +89,64 @@ function onContracts(d){
 function onTick(t){
  const m=Object.values(state.markets).find(x=>x.symbol===t.symbol);if(!m)return;
  const p=Number(t.quote),tickTime=Number(t.epoch)||Date.now()/1000;if(!Number.isFinite(p))return;
- m.last=p;m.tickCount=(m.tickCount||0)+1;const liveTick={price:p,time:tickTime};m.history.push(liveTick);if(!m.liveTicks)m.liveTicks=[];m.liveTicks.push(liveTick);if(m.liveTicks.length>180)m.liveTicks.shift();if(m.history.length>180)m.history.shift();updateLiveCandle(m,p,tickTime);trackOutcome(m,p);
+ m.last=p;m.tickCount=(m.tickCount||0)+1;const liveTick={price:p,time:tickTime};m.history.push(liveTick);if(!m.liveTicks)m.liveTicks=[];m.liveTicks.push(liveTick);if(m.liveTicks.length>5000)m.liveTicks.shift();if(m.history.length>5000)m.history.shift();updateLiveCandle(m,p,tickTime);trackOutcome(m,p);if(m.tickCount%25===0)cacheTickHistory(m);
  state.ticks++;$('tickCount').textContent=state.ticks.toLocaleString();
  $('price-'+m.id).textContent=fmt(p);
  const h=m.history,delta=h.length>1?p-h[h.length-2].price:0;
  const move=$('move-'+m.id);move.textContent=(delta>=0?'+':'')+fmt(delta)+' latest tick';move.className='change '+(delta>=0?'up':'down');
  $('sample-'+m.id).textContent=Math.min(h.length,60)+' / 60';
- updateMetrics(m);drawChart(m);labUpdateTick(m);if(state.ticks%5===0)refreshFocus();evaluate(m);
+ updateMetrics(m);drawChart(m);if(state.ticks%5===0)refreshFocus();evaluate(m);updateTrendMemoryRow(m);
  $('onlineCount').textContent=configs.filter(c=>state.markets[c.id].history.length>0).length+' / '+configs.length;
 }
-function ema(values,period){if(values.length<period)return null;const k=2/(period+1);let v=values.slice(0,period).reduce((a,b)=>a+b,0)/period;for(let i=period;i<values.length;i++)v=values[i]*k+v*(1-k);return v;}
-function rsi(values,period){if(values.length<=period)return null;let gain=0,loss=0;for(let i=values.length-period;i<values.length;i++){const d=values[i]-values[i-1];if(d>0)gain+=d;else loss-=d;}if(gain===0&&loss===0)return 50;if(loss===0)return 100;if(gain===0)return 0;return 100-100/(1+gain/loss);}
 const RISE_FALL_MARKETS=['Volatility 25 Index','Volatility 50 Index','Volatility 75 Index','Volatility 100 Index','Volatility 25 (1s) Index','Volatility 75 (1s) Index'];
 const LAB_STRATEGIES=['Tick Activity Burst','Directional Tick Pressure','Activity + Price Expansion','Tick-Flow Imbalance','Volume-Weighted Momentum'];
 const LAB_STORAGE_KEY='volatility-lab-v1';
 function saveLabState(){try{localStorage.setItem(LAB_STORAGE_KEY,JSON.stringify({version:1,savedAt:Date.now(),models:state.lab.models,byMarket:state.lab.byMarket,logs:state.logs.slice(0,60)}));}catch(_){}}
 function restoreLabState(){try{const raw=localStorage.getItem(LAB_STORAGE_KEY);if(!raw)return;const saved=JSON.parse(raw);if(!saved||saved.version!==1)return;if(saved.models&&typeof saved.models==='object')state.lab.models=saved.models;if(saved.byMarket&&typeof saved.byMarket==='object')state.lab.byMarket=saved.byMarket;if(Array.isArray(saved.logs)){state.logs=saved.logs.slice(0,60).filter(x=>x&&typeof x.market==='string'&&typeof x.signal==='string');state.logs.forEach(x=>{if(x.outcome==='PENDING')x.outcome='INTERRUPTED · page refreshed';});}}catch(_){}}
 function labCandidates(m){const f=volumeFeatures(m);if(!f)return[];const out=[],dir=x=>x>0?'UP':x<0?'DOWN':null;if(f.burst>=1.5&&f.recentMove!==0)out.push({name:'Tick Activity Burst',dir:dir(f.recentMove)});if(Math.abs(f.pressure)>=.25)out.push({name:'Directional Tick Pressure',dir:dir(f.pressure)});if(f.recentAbs>f.priorAbs*1.5&&f.recentMove!==0)out.push({name:'Activity + Price Expansion',dir:dir(f.recentMove)});if(Math.abs(f.flow)>=.12)out.push({name:'Tick-Flow Imbalance',dir:dir(f.flow)});if(f.weightedMomentum!==0)out.push({name:'Volume-Weighted Momentum',dir:dir(f.weightedMomentum)});return out.filter(x=>x.dir);}
-function labUpdateTick(m){if(!RISE_FALL_MARKETS.includes(m.name)||m.kind!=='Rise / Fall'||m.history.length<35)return;const lab=state.lab;let resolvedAny=false;lab.pending.forEach(p=>{if(p.marketId!==m.id)return;p.remaining--;if(p.remaining<=0){p.done=true;p.hit=(p.direction==='UP'&&m.last>p.entry)||(p.direction==='DOWN'&&m.last<p.entry);const rec=lab.models[p.name]||(lab.models[p.name]={total:0,wins:0});rec.total++;if(p.hit)rec.wins++;const marketRec=lab.byMarket[p.marketId]||(lab.byMarket[p.marketId]={market:p.market,models:{}}),mr=marketRec.models[p.name]||(marketRec.models[p.name]={total:0,wins:0});mr.total++;if(p.hit)mr.wins++;resolvedAny=true;}});lab.pending=lab.pending.filter(p=>!p.done);if(resolvedAny)saveLabState();if((m.tickCount||0)%5!==0)return;const picks=labCandidates(m);picks.forEach(x=>{if(lab.pending.some(p=>p.marketId===m.id&&p.name===x.name))return;lab.pending.push({name:x.name,marketId:m.id,market:m.name,direction:x.dir,entry:m.last,remaining:5});});renderSignalLab();}
+function labUpdateTick(m){if(!RISE_FALL_MARKETS.includes(m.name)||m.kind!=='Rise / Fall'||m.history.length<35)return;const lab=state.lab;let resolvedAny=false;lab.pending.forEach(p=>{if(p.marketId!==m.id)return;p.remaining--;if(p.remaining<=0){p.done=true;p.hit=(p.direction==='UP'&&m.last>p.entry)||(p.direction==='DOWN'&&m.last<p.entry);const rec=lab.models[p.name]||(lab.models[p.name]={total:0,wins:0});rec.total++;if(p.hit)rec.wins++;const marketRec=lab.byMarket[p.marketId]||(lab.byMarket[p.marketId]={market:p.market,models:{}}),mr=marketRec.models[p.name]||(marketRec.models[p.name]={total:0,wins:0});mr.total++;if(p.hit)mr.wins++;resolvedAny=true;}});lab.pending=lab.pending.filter(p=>!p.done);if(resolvedAny)saveLabState();}
 function renderSignalLab(){const rows=LAB_STRATEGIES.map(name=>{const x=state.lab.models[name]||{total:0,wins:0};return{name,total:x.total,wins:x.wins,rate:x.total?x.wins/x.total*100:0}}).sort((a,b)=>(Number(b.total>=10)-Number(a.total>=10))||(b.total>=10?(b.rate-a.rate||b.total-a.total):(b.total-a.total||b.rate-a.rate)));const eligible=rows.filter(x=>x.total>=10);$('labBody').innerHTML=rows.map(x=>'<tr><td>'+ (x.total>=10?'#'+(eligible.findIndex(y=>y.name===x.name)+1):'—')+'</td><td>'+x.name+'</td><td>'+x.total+'</td><td>'+x.wins+'</td><td>'+ (x.total?x.rate.toFixed(1)+'%':'—')+'</td><td>'+ (x.total>=10?'Rank eligible':'Provisional · need '+(10-x.total)+' more')+'</td></tr>').join('');const best=eligible[0];const markets=Object.values(state.lab.byMarket).sort((a,b)=>Math.max(...Object.values(b.models).map(x=>x.total),0)-Math.max(...Object.values(a.models).map(x=>x.total),0));$('volLab').innerHTML='<p class=\"muted\">'+(best?'Leading overall strategy: '+escapeHtml(best.name)+' · '+best.rate.toFixed(1)+'% ('+best.total+' resolved).':'No overall leader yet; need at least 10 completed predictions.')+'</p><div class=\"table-wrap\"><table><thead><tr><th>VOLATILITY MARKET</th><th>BEST MODEL</th><th>CHECKED</th><th>HIT RATE</th></tr></thead><tbody>'+(markets.length?markets.map(m=>{const sorted=Object.entries(m.models).map(([name,x])=>({name,...x,rate:x.total?x.wins/x.total*100:0})).sort((a,b)=>b.rate-a.rate||b.total-a.total),lead=sorted[0];return '<tr><td>'+escapeHtml(m.market)+'</td><td>'+ (lead?escapeHtml(lead.name):'—')+'</td><td>'+ (lead?lead.total:0)+'</td><td>'+ (lead?lead.rate.toFixed(1)+'%':'—')+'</td></tr>';}).join(''):'<tr><td colspan=\"4\">Waiting for resolved tests across volatility markets.</td></tr>')+'</tbody></table></div>';}
+
+const MEMORY_HORIZONS=[5,10,20];
+const MEMORY_MAX_SAMPLES=1600;
+const memorySamplesByMarket={};
+function memoryFeatures(history,endIndex){
+ if(endIndex<25)return null;const h=history.slice(Math.max(0,endIndex-20),endIndex+1),prices=h.map(x=>x.price),times=h.map(x=>x.time);if(prices.length<21)return null;
+ const diffs=[];for(let i=1;i<prices.length;i++)diffs.push(prices[i]-prices[i-1]);
+ const mean=diffs.reduce((a,b)=>a+b,0)/diffs.length,variance=diffs.reduce((a,b)=>a+(b-mean)**2,0)/diffs.length,sd=Math.sqrt(variance)||1e-12;
+ const norm=(a,b)=>((prices[prices.length-1]-prices[prices.length-1-b])/sd);
+ let up=0,down=0,persist=0,reversals=0,prevDir=0;for(let i=1;i<prices.length;i++){const d=prices[i]-prices[i-1],dir=d>0?1:d<0?-1:0;if(dir>0)up++;else if(dir<0)down++;if(dir&&prevDir){if(dir===prevDir)persist++;else reversals++;}if(dir)prevDir=dir;}
+ const recentTimes=times.slice(-5),priorTimes=times.slice(-10,-5),activity=(arr)=>arr.length>1?arr.length/Math.max(1,arr[arr.length-1]-arr[0]):arr.length;
+ const recentActivity=activity(recentTimes),priorActivity=activity(priorTimes),activityRatio=recentActivity/Math.max(.01,priorActivity);
+ const recentVol=Math.sqrt(diffs.slice(-10).reduce((a,b)=>a+b*b,0)/10),priorVol=Math.sqrt(diffs.slice(-10,-0||undefined).reduce((a,b)=>a+b*b,0)/10);
+ const features=[norm(0,5),norm(0,10),norm(0,20),(up-down)/20,persist/19,reversals/19,Math.log(Math.max(.05,Math.min(20,activityRatio))),Math.log(Math.max(.05,Math.min(20,(recentVol+1e-12)/(priorVol+1e-12))))];
+ return features.every(Number.isFinite)?{features,sd,up,down,persist,reversals,activityRatio,recentVol,priorVol}:null;
+}
+function outcomeClass(change,threshold){return change>threshold?'UP':change<-threshold?'DOWN':'FLAT';}
+function buildTrendMemory(m){
+ const h=m.history||[],samples=[];for(let i=25;i<h.length-20;i+=5){const f=memoryFeatures(h,i);if(!f)continue;const outcomes={};MEMORY_HORIZONS.forEach(k=>{const change=h[i+k].price-h[i].price;outcomes[k]=outcomeClass(change,f.sd*.35);});samples.push({features:f.features,outcomes,price:h[i].price,time:h[i].time});}
+ memorySamplesByMarket[m.id]=samples.slice(-MEMORY_MAX_SAMPLES);m.memoryBuiltAt=Date.now();renderTrendMemory();updateTrendMemoryRow(m);
+}
+function trendMemoryResult(m){
+ const samples=memorySamplesByMarket[m.id]||[],h=m.history||[],cur=memoryFeatures(h,h.length-1);if(!cur||samples.length<5)return null;
+ const near=samples.map(x=>({sample:x,distance:Math.sqrt(x.features.reduce((sum,v,i)=>sum+(v-cur.features[i])**2,0)/cur.features.length)})).sort((a,b)=>a.distance-b.distance).slice(0,40);
+ const cutoff=near.length?near[Math.min(near.length-1,29)].distance:Infinity,matched=near.filter(x=>x.distance<=cutoff&&x.distance<1.25);const use=matched.length>=8?matched:near.slice(0,Math.min(20,near.length));
+ const outcomes={};MEMORY_HORIZONS.forEach(k=>{const tally={UP:0,DOWN:0,FLAT:0};use.forEach(x=>tally[x.sample.outcomes[k]]++);const n=use.length,up=n?tally.UP/n*100:0,down=n?tally.DOWN/n*100:0,flat=n?tally.FLAT/n*100:0;outcomes[k]={...tally,n,up,down,flat,dominant:up>down?'UP':down>up?'DOWN':'MIXED'};});
+ const momentum=cur.features.slice(0,3).reduce((a,b)=>a+b,0)/3,p=cur.features[3],trend=Math.abs(momentum)<.25?'RANGE':momentum>0&&p>0.08?'UPTREND':momentum<0&&p<-.08?'DOWNTREND':'TRANSITION';
+ return{matches:use.length,trend,momentum,pressure:p,outcomes,similarity:use.length?Math.max(0,100-(use.reduce((a,x)=>a+x.distance,0)/use.length)*45):0};
+}
+function trendLabel(result){if(!result)return'WARMING UP';return result.trend;}
+function memoryOutcomeText(o){return o&&o.n?o.up.toFixed(0)+'% up · '+o.down.toFixed(0)+'% down · '+o.flat.toFixed(0)+'% flat ('+o.n+')':'—';}
+function updateTrendMemoryRow(m){
+ const tbody=$('memoryBody');if(!tbody)return;const all=Object.values(state.markets).filter(x=>x.name&&RISE_FALL_MARKETS.includes(x.name));if(!all.length)return;
+ tbody.innerHTML=all.map(x=>{const r=trendMemoryResult(x),samples=(memorySamplesByMarket[x.id]||[]).length;return '<tr><td>'+escapeHtml(x.name)+'</td><td>'+escapeHtml(trendLabel(r))+'</td><td>'+samples.toLocaleString()+' patterns · '+(x.history||[]).length.toLocaleString()+' ticks</td><td>'+ (r&&r.matches?r.matches+' · '+r.similarity.toFixed(0)+'% similarity':'—')+'</td><td>'+memoryOutcomeText(r&&r.outcomes[5])+'</td><td>'+memoryOutcomeText(r&&r.outcomes[10])+'</td><td>'+memoryOutcomeText(r&&r.outcomes[20])+'</td></tr>';}).join('');
+ const warm=all.filter(x=>(memorySamplesByMarket[x.id]||[]).length>0).length;$('memoryStatus').textContent=warm+' / '+all.length+' markets memorized · past-only matching';
+}
+function renderTrendMemory(){if(!$('memoryBody'))return;const all=Object.values(state.markets).filter(x=>x.name&&RISE_FALL_MARKETS.includes(x.name));if(!all.length){$('memoryBody').innerHTML='<tr><td colspan="7" class="empty">Awaiting symbol catalogue…</td></tr>';return;}updateTrendMemoryRow(all[0]);}
+let memoryDbPromise=null;
+function openMemoryDb(){if(!('indexedDB'in window))return Promise.resolve(null);if(memoryDbPromise)return memoryDbPromise;memoryDbPromise=new Promise(resolve=>{const req=indexedDB.open('volatility-trend-memory',1);req.onupgradeneeded=()=>{const db=req.result;if(!db.objectStoreNames.contains('series'))db.createObjectStore('series',{keyPath:'symbol'});};req.onsuccess=()=>resolve(req.result);req.onerror=()=>resolve(null);});return memoryDbPromise;}
+function cacheTickHistory(m){openMemoryDb().then(db=>{if(!db||!m.history)return;try{db.transaction('series','readwrite').objectStore('series').put({symbol:m.symbol,market:m.name,updated:Date.now(),ticks:m.history.slice(-5000)});}catch(_){}});}
+function loadCachedHistory(symbol){return openMemoryDb().then(db=>new Promise(resolve=>{if(!db)return resolve(null);try{const req=db.transaction('series','readonly').objectStore('series').get(symbol);req.onsuccess=()=>resolve(req.result&&req.result.ticks||null);req.onerror=()=>resolve(null);}catch(_){resolve(null);}}));}
 function volumeFeatures(m){
  const h=m.history||[],n=h.length;if(n<30)return null;const prices=h.map(x=>x.price),times=h.map(x=>x.time);
  let up=0,down=0;for(let i=1;i<n;i++){if(prices[i]>prices[i-1])up++;else if(prices[i]<prices[i-1])down++;}
@@ -138,30 +177,12 @@ function drawChart(m){
  ctx.fillStyle='#91a0b7';ctx.font='10px sans-serif';ctx.fillText('1m · '+v.length+' candles',8,c.height-3);
 }
 function refreshFocus(){
- const candidates=Object.values(state.markets).filter(m=>RISE_FALL_MARKETS.some(name=>m.name===name)&&m.contractVerified&&m.history.length>=35&&m.kind==='Rise / Fall');
- candidates.forEach(m=>{
-  const v=m.history.map(x=>x.price),r=rsi(v,14),fast=ema(v,9),slow=ema(v,21),last=v[v.length-1],prior=v[v.length-6];
-  const momentum=(last-prior)/(Math.abs(prior)||1)*100;let score=35;
-  if(m.kind==='Rise / Fall'){
-   const aligned=fast!==null&&slow!==null&&((fast>slow&&momentum>0&&r>50)||(fast<slow&&momentum<0&&r<50));
-   score+=aligned?28:0;score+=Math.min(15,Math.abs(momentum)*180);score+=r!==null&&r>32&&r<68?12:0;score+=r!==null&&r>25&&r<75?5:0;
-  }else{
-   const recent=v.slice(-20),mean=recent.reduce((a,b)=>a+b,0)/recent.length,sd=Math.sqrt(recent.reduce((a,b)=>a+(b-mean)**2,0)/recent.length),dispersion=sd/(Math.abs(mean)||1)*100;
-   score+=dispersion<.035?35:dispersion<.06?20:0;score+=Math.abs(last-mean)<sd*1.5?10:0;
-  }
-  score+=Math.min(10,(m.history.length-35)/2);m.focusScore=Math.round(score);
- });
- candidates.sort((a,b)=>b.focusScore-a.focusScore||a.name.localeCompare(b.name));
- const selected=new Set(candidates.slice(0,FOCUS_LIMIT).map(m=>m.id));
- Object.values(state.markets).forEach(m=>{
-  m.isFocused=selected.has(m.id);const card=$('card-'+m.id),tag=$('kind-'+m.id);
-  if(card)card.classList.toggle('focused',m.isFocused);
-  if(tag){tag.className=m.isFocused?'focus-tag':'focus-tag monitor-tag';tag.textContent=m.isFocused?'FOCUS #'+(candidates.findIndex(x=>x.id===m.id)+1):'MONITOR ONLY';}
- });
- if($('focusCount'))$('focusCount').textContent=selected.size+' / '+FOCUS_LIMIT+' selected';
- renderFocusCards(candidates.slice(0,FOCUS_LIMIT));
-}
-function renderFocusCards(items){
+ const candidates=Object.values(state.markets).filter(m=>RISE_FALL_MARKETS.includes(m.name)&&m.contractVerified&&m.history.length>=35&&m.kind==='Rise / Fall');
+ candidates.forEach(m=>{const f=volumeFeatures(m),memory=trendMemoryResult(m);let score=30;if(f){score+=Math.min(25,Math.abs(f.pressure)*25);score+=Math.min(15,Math.max(0,f.burst-1)*10);score+=Math.min(15,Math.abs(f.recentMove)/(Math.sqrt(f.recentAbs||1)||1)*3);}if(memory&&memory.matches>=10)score+=Math.min(15,memory.matches/4);m.focusScore=Math.round(Math.min(100,score));});
+ candidates.sort((a,b)=>b.focusScore-a.focusScore||a.name.localeCompare(b.name));const selected=new Set(candidates.slice(0,FOCUS_LIMIT).map(m=>m.id));
+ Object.values(state.markets).forEach(m=>{m.isFocused=selected.has(m.id);const card=$('card-'+m.id),tag=$('kind-'+m.id);if(card)card.classList.toggle('focused',m.isFocused);if(tag){tag.className=m.isFocused?'focus-tag':'focus-tag monitor-tag';tag.textContent=m.isFocused?'FOCUS #'+(candidates.findIndex(x=>x.id===m.id)+1):'MONITOR ONLY';}});
+ if($('focusCount'))$('focusCount').textContent=selected.size+' / '+FOCUS_LIMIT+' selected';renderFocusCards(candidates.slice(0,FOCUS_LIMIT));
+}function renderFocusCards(items){
  if(!$('focusList'))return;
  $('focusList').innerHTML=items.length?items.map((m,i)=>{
   const sig=m.focusSignal||'COLLECTING DATA',cls=sig==='RISE'?'up':sig==='FALL'?'down':'wait';
@@ -174,7 +195,7 @@ function evaluate(m){
  if(!m.isFocused){$('signal-'+m.id).textContent='MONITORING ONLY';$('signal-'+m.id).className='wait';$('reason-'+m.id).textContent='Outside the current top-'+FOCUS_LIMIT+' research watchlist';return;}
  if(m.kind!=='Rise / Fall'){m.focusSignal='MARKET MONITORING';m.focusReason='No supported research model';$('signal-'+m.id).textContent=m.focusSignal;$('reason-'+m.id).textContent=m.focusReason;renderFocusCards(Object.values(state.markets).filter(x=>x.isFocused).sort((a,b)=>b.focusScore-a.focusScore));return;}
  const f=volumeFeatures(m);if(!f){m.focusSignal='COLLECTING DATA';m.focusReason='Need 30+ tick observations';$('signal-'+m.id).textContent=m.focusSignal;$('reason-'+m.id).textContent=m.focusReason;return;}
- let signal='NO CLEAR EDGE',why='Tick activity and direction are mixed',conf=0;const score=Math.min(78,52+Math.abs(f.pressure)*20+Math.min(15,Math.max(0,f.burst-1)*8));
+ let signal='NO CLEAR EDGE',why='Tick activity and direction are mixed',conf=0;const memory=trendMemoryResult(m);if(memory&&memory.trend!=='RANGE')why='Tick-flow alignment · historical context '+memory.trend;const score=Math.min(78,52+Math.abs(f.pressure)*20+Math.min(15,Math.max(0,f.burst-1)*8));
  if(f.burst>=1.5&&f.recentMove>0&&f.pressure>.15){signal='RISE';why='Tick activity burst with upward pressure';conf=score;}else if(f.burst>=1.5&&f.recentMove<0&&f.pressure<-.15){signal='FALL';why='Tick activity burst with downward pressure';conf=score;}else if(Math.abs(f.pressure)>=.45&&Math.sign(f.pressure)===Math.sign(f.recentMove)){signal=f.pressure>0?'RISE':'FALL';why='Directional tick pressure aligned with price';conf=score;}
  m.focusSignal=signal;m.focusReason=why+(conf?' · activity score '+Math.round(conf)+'/78':'');const el=$('signal-'+m.id);el.textContent=signal;el.className=signal==='RISE'?'up':signal==='FALL'?'down':'wait';$('reason-'+m.id).textContent=m.focusReason;renderFocusCards(Object.values(state.markets).filter(x=>x.isFocused).sort((a,b)=>b.focusScore-a.focusScore));const signature=signal+'|'+why;if(signature!==m.prevSignal){m.prevSignal=signature;if((signal==='RISE'||signal==='FALL')&&!m.pending)addLog(m,signal,conf,m.last);}
 }
@@ -198,6 +219,6 @@ $('connectBtn').addEventListener('click',connect);
 window.addEventListener('online',()=>{if(!state.connected)connect();});window.addEventListener('offline',()=>setStatus(false,'Device offline · waiting for network'));
 $('clearBtn').addEventListener('click',()=>{state.logs=[];Object.values(state.markets).forEach(m=>{m.prevSignal='';m.pending=null;});saveLabState();renderLog();});
 $('clock').textContent=new Date().toLocaleTimeString();setInterval(()=>$('clock').textContent=new Date().toLocaleTimeString(),1000);
-restoreLabState();renderCards();renderLog();renderSignalLab();connect();
+restoreLabState();renderCards();renderLog();renderTrendMemory();connect();
 })();
 </script></body></html>
