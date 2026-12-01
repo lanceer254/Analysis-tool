@@ -11,9 +11,9 @@
 </head>
 <body><main class="shell">
 <header class="top"><div class="brand"><div class="logo">V</div><div><div class="eyebrow">DERIV MARKET INTELLIGENCE</div><h1>VOLATILITY LAB <span style="color:var(--muted);font-weight:400">/ ANALYSIS</span></h1></div></div><div class="status"><i class="dot" id="connectionDot"></i><span id="connectionText">Disconnected</span><span>·</span><span id="clock">--:--:--</span></div><div class="actions"><button class="btn" id="connectBtn">Connect live data</button><button class="btn" id="clearBtn">Clear signal log</button></div></header>
-<section class="hero"><div class="panel"><div class="eyebrow">RESEARCH DESK · BUILD 01</div><h2>Read the market. Measure the edge.</h2><p>Live tick monitoring and transparent signal research across every active volatility market returned by Deriv. Signals are analytical observations, not trade instructions.</p></div><div class="hero-stats"><div class="stat"><small>Markets online</small><strong id="onlineCount">Waiting for API</strong></div><div class="stat"><small>Ticks received</small><strong id="tickCount">0</strong></div><div class="stat"><small>Signals logged</small><strong id="signalCount">0</strong></div></div></section>
+<section class="hero"><div class="panel"><div class="eyebrow">RESEARCH DESK · BUILD 01</div><h2>Read the market. Measure the edge.</h2><p>Live tick monitoring and transparent Rise/Fall signal research across four selected volatility markets. Signals are analytical observations, not trade instructions.</p></div><div class="hero-stats"><div class="stat"><small>Markets online</small><strong id="onlineCount">Waiting for API</strong></div><div class="stat"><small>Ticks received</small><strong id="tickCount">0</strong></div><div class="stat"><small>Signals logged</small><strong id="signalCount">0</strong></div></div></section>
 <div class="section-head"><h2>SELECTED RISE / FALL MARKETS</h2><span class="muted">Only the four chosen markets are displayed</span></div><section class="grid" id="markets"></section>
-<section class="panel section" id="signalLab"><div class="section-head"><h2>RISE / FALL SIGNAL LAB</h2><span class="muted">Strategy tournament · live forward checks · 5-tick horizon</span></div><p class="muted">Signal tournament is restricted to Volatility 25, 50, 75 and 100 Index (non-1s). Other active markets remain monitor-only. Rankings use completed directional outcomes only; samples under 10 remain provisional.</p><div class="table-wrap"><table><thead><tr><th>RANK</th><th>STRATEGY</th><th>CALLS</th><th>ALIGNED</th><th>HIT RATE</th><th>STATUS</th></tr></thead><tbody id="labBody"><tr><td colspan="6" class="empty">Collecting market ticks to test strategies…</td></tr></tbody></table></div><div class="section-head" style="margin-top:18px"><h2>VOLATILITY RESEARCH</h2><span class="muted">All active volatility markets · model comparison</span></div><div id="volLab" class="vol-lab muted">Market data warming up…</div></section><section class="panel section"><div class="section-head"><h2>Signal research log</h2><span class="muted" id="logHint">Signals are recorded when a model state changes</span></div><div class="table-wrap"><table><thead><tr><th>TIME</th><th>MARKET</th><th>MODEL</th><th>OBSERVATION</th><th>MODEL SCORE</th><th>ENTRY PRICE</th><th>FORWARD CHECK</th></tr></thead><tbody id="logBody"><tr><td colspan="7" class="empty">Waiting for live market data.</td></tr></tbody></table></div></section>
+<section class="panel section" id="signalLab"><div class="section-head"><h2>RISE / FALL SIGNAL LAB</h2><span class="muted">Strategy tournament · live forward checks · 5-tick horizon</span></div><p class="muted">Signal tournament is restricted to Volatility 25, 50, 75 and 100 Index (non-1s). Only the four selected markets are tested for Rise/Fall. Rankings use completed directional outcomes only; samples under 10 remain provisional.</p><div class="table-wrap"><table><thead><tr><th>RANK</th><th>STRATEGY</th><th>CALLS</th><th>ALIGNED</th><th>HIT RATE</th><th>STATUS</th></tr></thead><tbody id="labBody"><tr><td colspan="6" class="empty">Collecting market ticks to test strategies…</td></tr></tbody></table></div><div class="section-head" style="margin-top:18px"><h2>VOLATILITY RESEARCH</h2><span class="muted">Selected Rise/Fall markets · model comparison</span></div><div id="volLab" class="vol-lab muted">Market data warming up…</div></section><section class="panel section"><div class="section-head"><h2>Signal research log</h2><span class="muted" id="logHint">Signals are recorded when a model state changes</span></div><div class="table-wrap"><table><thead><tr><th>TIME</th><th>MARKET</th><th>MODEL</th><th>OBSERVATION</th><th>MODEL SCORE</th><th>ENTRY PRICE</th><th>FORWARD CHECK</th></tr></thead><tbody id="logBody"><tr><td colspan="7" class="empty">Waiting for live market data.</td></tr></tbody></table></div></section>
 <div class="notice"><b>Risk & methodology:</b> Synthetic indices are algorithmically generated. Indicator patterns do not establish a predictive edge. This dashboard does not execute trades. Contract availability and terms must be confirmed in your Deriv account. Historical and out-of-sample validation are required before relying on any model.</div>
 <footer class="footer"><span>VOLATILITY LAB · LIVE MARKET RESEARCH</span><span>Public market data · No account token required</span></footer>
 </main>
@@ -32,7 +32,7 @@ function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':
 function renderCards(){
  // Final display whitelist: no unselected volatility market can render in the dashboard.
  configs=configs.filter(c=>RISE_FALL_MARKETS.includes(c.name));
- $('markets').innerHTML=configs.map(c=>'<article class="market" id="card-'+c.id+'"><div class="market-head"><div><h3>'+c.name+'</h3><div class="symbol" id="sym-'+c.id+'">Finding market symbol…</div><div class="contract-status" id="contract-'+c.id+'">Contract availability: not checked</div></div><span class="tag" id="kind-'+c.id+'">'+c.kind+'</span></div><div class="price-row"><div class="price" id="price-'+c.id+'">—</div><div class="change" id="move-'+c.id+'">Awaiting ticks</div></div><canvas class="chart" id="chart-'+c.id+'" width="600" height="150"></canvas><div class="market-metrics"><div class="metric"><small>RSI (14)</small><strong id="rsi-'+c.id+'">—</strong></div><div class="metric"><small>EMA trend</small><strong id="trend-'+c.id+'">—</strong></div><div class="metric"><small>Tick sample</small><strong id="sample-'+c.id+'">0 / 60</strong></div></div><div class="signal"><b id="signal-'+c.id+'" class="wait">COLLECTING DATA</b><span id="reason-'+c.id+'">Need a price sample</span></div><div class="footnote" id="foot-'+c.id+'">'+c.model+' · Analysis only</div></article>').join('');
+ $('markets').innerHTML=configs.map(c=>'<article class="market" id="card-'+c.id+'"><div class="market-head"><div><h3>'+c.name+'</h3><div class="symbol" id="sym-'+c.id+'">Symbol: '+escapeHtml(c.symbol)+'</div><div class="contract-status" id="contract-'+c.id+'">Checking Rise / Fall availability…</div></div><span class="tag" id="kind-'+c.id+'">'+c.kind+'</span></div><div class="price-row"><div class="price" id="price-'+c.id+'">—</div><div class="change" id="move-'+c.id+'">Awaiting ticks</div></div><canvas class="chart" id="chart-'+c.id+'" width="600" height="150"></canvas><div class="market-metrics"><div class="metric"><small>RSI (14)</small><strong id="rsi-'+c.id+'">—</strong></div><div class="metric"><small>EMA trend</small><strong id="trend-'+c.id+'">—</strong></div><div class="metric"><small>Tick sample</small><strong id="sample-'+c.id+'">0 / 60</strong></div></div><div class="signal"><b id="signal-'+c.id+'" class="wait">COLLECTING DATA</b><span id="reason-'+c.id+'">Need a price sample</span></div><div class="footnote" id="foot-'+c.id+'">'+c.model+' · Analysis only</div></article>').join('');
 }
 function send(data){if(state.ws&&state.ws.readyState===1)state.ws.send(JSON.stringify(data));}
 function stopConnectionTimers(){if(state.heartbeatTimer){clearInterval(state.heartbeatTimer);state.heartbeatTimer=null;}if(state.watchdogTimer){clearInterval(state.watchdogTimer);state.watchdogTimer=null;}}
@@ -75,14 +75,13 @@ function onContracts(d){
  const req=d.req_id||(d.echo_req&&d.echo_req.req_id),mId=state.contractRequests[req];if(!mId)return;
  const m=state.markets[mId],available=d.contracts_for&&Array.isArray(d.contracts_for.available)?d.contracts_for.available:[];
  const types=available.map(x=>x.contract_type);
- const supportsAccumulator=types.includes('ACCU'),supportsRiseFall=types.includes('UPORDOWN')||(types.includes('CALL')&&types.includes('PUT'));
- // Prefer directional analysis when Deriv confirms Rise/Fall; use Accumulator only when it is the supported alternative.
- m.kind=supportsRiseFall?'Rise / Fall':supportsAccumulator?'Accumulator':(types.length?types.join(', '):'No listed contracts');
- m.model=supportsRiseFall?'Directional momentum':supportsAccumulator?'Range stability':'Market monitoring';
- const supported=supportsAccumulator||supportsRiseFall,el=$('contract-'+m.id);
- const supportedNames=[supportsRiseFall?'Rise / Fall':null,supportsAccumulator?'Accumulator':null].filter(Boolean);
- if(supported){el.textContent='Verified contract types: '+supportedNames.join(' + ');el.className='contract-status ok';m.contractVerified=true;}
- else{el.textContent=types.length?'Available contracts: '+types.join(', '):'No contracts returned for this symbol';el.className='contract-status no';m.contractVerified=false;}
+ const supportsRiseFall=types.includes('UPORDOWN')||(types.includes('CALL')&&types.includes('PUT'));
+ // Only verify Rise/Fall for this dashboard.
+ m.kind=supportsRiseFall?'Rise / Fall':'Rise / Fall unavailable';
+ m.model=supportsRiseFall?'Directional momentum':'Market monitoring';
+ const el=$('contract-'+m.id);
+ if(supportsRiseFall){el.textContent='Verified contract type: Rise / Fall';el.className='contract-status ok';m.contractVerified=true;}
+ else{el.textContent='Rise / Fall not confirmed for this market';el.className='contract-status no';m.contractVerified=false;}
  m.availableContracts=types;refreshFocus();$('kind-'+m.id).textContent=m.kind;$('foot-'+m.id).textContent=m.model+' · API-supported contracts only';
 }
 function onTick(t){
@@ -128,10 +127,11 @@ function refreshFocus(){
   if(card)card.classList.toggle('focused',m.isFocused);
   if(tag){tag.className=m.isFocused?'focus-tag':'focus-tag monitor-tag';tag.textContent=m.isFocused?'FOCUS #'+(candidates.findIndex(x=>x.id===m.id)+1):'MONITOR ONLY';}
  });
- $('focusCount').textContent=selected.size+' / '+FOCUS_LIMIT+' selected';
+ if($('focusCount'))$('focusCount').textContent=selected.size+' / '+FOCUS_LIMIT+' selected';
  renderFocusCards(candidates.slice(0,FOCUS_LIMIT));
 }
 function renderFocusCards(items){
+ if(!$('focusList'))return;
  $('focusList').innerHTML=items.length?items.map((m,i)=>{
   const sig=m.focusSignal||'COLLECTING DATA',cls=sig==='UPWARD BIAS'?'up':sig==='DOWNWARD BIAS'?'down':'wait';
   const detail=m.focusReason||'Waiting for enough live ticks to calculate a signal';
@@ -141,7 +141,7 @@ function renderFocusCards(items){
 }
 function evaluate(m){
  if(!m.isFocused){$('signal-'+m.id).textContent='MONITORING ONLY';$('signal-'+m.id).className='wait';$('reason-'+m.id).textContent='Outside the current top-'+FOCUS_LIMIT+' research watchlist';return;}
- if(m.kind!=='Rise / Fall'&&m.kind!=='Accumulator'){m.focusSignal='MARKET MONITORING';m.focusReason='No supported research model';$('signal-'+m.id).textContent=m.focusSignal;$('reason-'+m.id).textContent=m.focusReason;renderFocusCards(Object.values(state.markets).filter(x=>x.isFocused).sort((a,b)=>b.focusScore-a.focusScore));return;}
+ if(m.kind!=='Rise / Fall'){m.focusSignal='MARKET MONITORING';m.focusReason='No supported research model';$('signal-'+m.id).textContent=m.focusSignal;$('reason-'+m.id).textContent=m.focusReason;renderFocusCards(Object.values(state.markets).filter(x=>x.isFocused).sort((a,b)=>b.focusScore-a.focusScore));return;}
  const v=m.history.map(x=>x.price);if(v.length<35){m.focusSignal='COLLECTING DATA';m.focusReason='Need at least 35 ticks';$('signal-'+m.id).textContent=m.focusSignal;$('reason-'+m.id).textContent=m.focusReason;renderFocusCards(Object.values(state.markets).filter(x=>x.isFocused).sort((a,b)=>b.focusScore-a.focusScore));return;}
  const r=rsi(v,14),fast=ema(v,9),slow=ema(v,21),last=v[v.length-1],prior=v[v.length-6],momentum=(last-prior)/(Math.abs(prior)||1)*100;
  let signal='NO CLEAR EDGE',why='Indicators are mixed',conf=0;
@@ -160,23 +160,18 @@ function evaluate(m){
 }
 function addLog(m,s,c,p){
  const item={time:new Date().toLocaleTimeString(),market:m.name,model:m.kind,signal:s,confidence:Math.round(c)+'%',price:fmt(p),outcome:'PENDING'};
- if(m.kind==='Rise / Fall'){item.direction=s==='UPWARD BIAS'?'UP':'DOWN';item.remaining=5;item.entry=p;}
- else{const recent=m.history.slice(-20).map(x=>x.price),mean=recent.reduce((a,b)=>a+b,0)/recent.length,sd=Math.sqrt(recent.reduce((a,b)=>a+(b-mean)**2,0)/recent.length);item.remaining=10;item.lower=mean-2*sd;item.upper=mean+2*sd;}
+ item.direction=s==='UPWARD BIAS'?'UP':'DOWN';item.remaining=5;item.entry=p;
  m.pending=item;state.logs.unshift(item);if(state.logs.length>60)state.logs.pop();renderLog();
 }
 function trackOutcome(m,p){
  const x=m.pending;if(!x)return;
- if(x.model==='Accumulator'){
-  if(p<x.lower||p>x.upper){x.outcome='RANGE BREACHED';m.pending=null;renderLog();return;}
- }else{x.remaining--;}
- if(x.model==='Accumulator'){x.remaining--;if(x.remaining<=0){x.outcome='RANGE HELD';m.pending=null;renderLog();}}
- else if(x.remaining<=0){x.outcome=x.direction==='UP'?(p>x.entry?'DIRECTION ALIGNED':p<x.entry?'DIRECTION MISALIGNED':'FLAT'):(p<x.entry?'DIRECTION ALIGNED':p>x.entry?'DIRECTION MISALIGNED':'FLAT');m.pending=null;renderLog();}
+ x.remaining--;
+ if(x.remaining<=0){x.outcome=x.direction==='UP'?(p>x.entry?'DIRECTION ALIGNED':p<x.entry?'DIRECTION MISALIGNED':'FLAT'):(p<x.entry?'DIRECTION ALIGNED':p>x.entry?'DIRECTION MISALIGNED':'FLAT');m.pending=null;renderLog();}
 }
 function renderLog(){
  $('signalCount').textContent=state.logs.length;
- const resolved=state.logs.filter(x=>x.outcome!=='PENDING'),aligned=resolved.filter(x=>x.outcome==='RANGE HELD'||x.outcome==='DIRECTION ALIGNED').length;
- const directional=resolved.filter(x=>x.model==='Rise / Fall'),range=resolved.filter(x=>x.model==='Accumulator');const dirOk=directional.filter(x=>x.outcome==='DIRECTION ALIGNED').length,rangeOk=range.filter(x=>x.outcome==='RANGE HELD').length;
- $('logHint').textContent=resolved.length?'Directional: '+dirOk+'/'+directional.length+' aligned · Range: '+rangeOk+'/'+range.length+' held · research only':'Signals are checked over the next 5 directional ticks or 10 accumulator ticks';
+ const directional=resolved.filter(x=>x.model==='Rise / Fall');const dirOk=directional.filter(x=>x.outcome==='DIRECTION ALIGNED').length;
+ $('logHint').textContent=resolved.length?'Rise/Fall: '+dirOk+'/'+directional.length+' aligned after 5 ticks · research only':'Signals are checked over the next 5 Rise/Fall ticks';
  $('logBody').innerHTML=state.logs.length?state.logs.map(x=>'<tr><td>'+escapeHtml(x.time)+'</td><td>'+escapeHtml(x.market)+'</td><td>'+escapeHtml(x.model)+'</td><td>'+escapeHtml(x.signal)+'</td><td>'+escapeHtml(x.confidence)+'</td><td>'+escapeHtml(x.price)+'</td><td>'+escapeHtml(x.outcome)+'</td></tr>').join(''):'<tr><td colspan="7" class="empty">No signals recorded yet.</td></tr>';
 }
 $('connectBtn').addEventListener('click',connect);
