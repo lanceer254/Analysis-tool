@@ -54,7 +54,7 @@ function mapSymbols(){
  configs.forEach(c=>{
   const old=previous[c.id];
   const m=old&&old.symbol===c.symbol?Object.assign(old,c,{sub:null}):{...c,history:[],last:null,prevSignal:'',sub:null,contractVerified:false,isFocused:false,focusScore:0};
-  if(m.pendingOutcomes&&m.pendingOutcomes.length){m.pendingOutcomes.forEach(x=>{[5,10,20].forEach(k=>{if(x.outcomes&&x.outcomes[k]==='PENDING')x.outcomes[k]='INTERRUPTED';});});m.pendingOutcomes=[];saveLabState();}m.lastSignalTick=0;m.lastLoggedDirection=null;m.signalExpiresAt=0;m.pendingOutcomes=[];m.liveTicks=[];m.liveMemoryPending=[];m.tickCount=0;state.markets[c.id]=m;
+  if(m.pendingOutcomes&&m.pendingOutcomes.length){m.pendingOutcomes.forEach(x=>{[1,3,5,10].forEach(k=>{if(x.outcomes&&x.outcomes[k]==='PENDING')x.outcomes[k]='INTERRUPTED';});});m.pendingOutcomes=[];saveLabState();}m.lastSignalTick=0;m.lastLoggedDirection=null;m.signalExpiresAt=0;m.pendingOutcomes=[];m.liveTicks=[];m.liveMemoryPending=[];m.tickCount=0;state.markets[c.id]=m;
   const historyReq=++state.req;state.historyRequests[historyReq]=m.id;
   send({ticks_history:m.symbol,count:5000,end:'latest',style:'ticks',req_id:historyReq});
   const candleReq=++state.req;state.candleHistoryRequests[candleReq]=m.id;
