@@ -13,8 +13,8 @@
 <header class="top"><div class="brand"><div class="logo">V</div><div><div class="eyebrow">DERIV MARKET INTELLIGENCE</div><h1>VOLATILITY LAB <span style="color:var(--muted);font-weight:400">/ ANALYSIS</span></h1></div></div><div class="status"><i class="dot" id="connectionDot"></i><span id="connectionText">Disconnected</span><span>·</span><span id="clock">--:--:--</span></div><div class="actions"><button class="btn" id="connectBtn">Connect live data</button><button class="btn" id="clearBtn">Clear signal log</button></div></header>
 <section class="hero"><div class="panel"><div class="eyebrow">RESEARCH DESK · BUILD 01</div><h2>Read the market. Measure the edge.</h2><p>Live tick monitoring and transparent Rise/Fall signal research across six selected volatility markets. Signals are analytical observations, not trade instructions.</p></div><div class="hero-stats"><div class="stat"><small>Markets online</small><strong id="onlineCount">Waiting for API</strong></div><div class="stat"><small>Ticks received</small><strong id="tickCount">0</strong></div><div class="stat"><small>Signals logged</small><strong id="signalCount">0</strong></div></div></section>
 <div class="section-head"><h2>SELECTED RISE / FALL MARKETS</h2><span class="muted">Only the six chosen markets are displayed</span></div><section class="grid" id="markets"></section>
-<section class="panel section" id="signalLab"><div class="section-head"><h2>RISE / FALL SIGNAL LAB</h2><span class="muted">Strategy tournament · live forward checks · 5-tick horizon</span></div><p class="muted">Signal tournament is restricted to Volatility 25, 50, 75 and 100 Index (non-1s). Only the six selected markets are tested for Rise/Fall. Rankings use completed directional outcomes only; samples under 10 remain provisional.</p><div class="table-wrap"><table><thead><tr><th>RANK</th><th>STRATEGY</th><th>CALLS</th><th>ALIGNED</th><th>HIT RATE</th><th>STATUS</th></tr></thead><tbody id="labBody"><tr><td colspan="6" class="empty">Collecting market ticks to test strategies…</td></tr></tbody></table></div><div class="section-head" style="margin-top:18px"><h2>VOLATILITY RESEARCH</h2><span class="muted">Selected Rise/Fall markets · model comparison</span></div><div id="volLab" class="vol-lab muted">Market data warming up…</div></section><section class="panel section"><div class="section-head"><h2>Signal research log</h2><span class="muted" id="logHint">Signals are recorded when a model state changes</span></div><div class="table-wrap"><table><thead><tr><th>TIME</th><th>MARKET</th><th>MODEL</th><th>OBSERVATION</th><th>MODEL SCORE</th><th>ENTRY PRICE</th><th>FORWARD CHECK</th></tr></thead><tbody id="logBody"><tr><td colspan="7" class="empty">Waiting for live market data.</td></tr></tbody></table></div></section>
-<div class="notice"><b>Risk & methodology:</b> Synthetic indices are algorithmically generated. Indicator patterns do not establish a predictive edge. This dashboard does not execute trades. Contract availability and terms must be confirmed in your Deriv account. Historical and out-of-sample validation are required before relying on any model.</div>
+<section class="panel section" id="signalLab"><div class="section-head"><h2>RISE / FALL SIGNAL LAB</h2><span class="muted">Strategy tournament · live forward checks · 5-tick horizon</span></div><p class="muted">All six selected markets are tested for Rise/Fall. Each triggered strategy call is checked against the price after five subsequent ticks on that same market. A tie is not counted as aligned. Rankings use completed outcomes only; samples under 10 remain provisional. Heuristic scores are not probabilities.</p><div class="table-wrap"><table><thead><tr><th>RANK</th><th>STRATEGY</th><th>CALLS</th><th>ALIGNED</th><th>HIT RATE</th><th>STATUS</th></tr></thead><tbody id="labBody"><tr><td colspan="6" class="empty">Collecting market ticks to test strategies…</td></tr></tbody></table></div><div class="section-head" style="margin-top:18px"><h2>VOLATILITY RESEARCH</h2><span class="muted">Selected Rise/Fall markets · model comparison</span></div><div id="volLab" class="vol-lab muted">Market data warming up…</div></section><section class="panel section"><div class="section-head"><h2>Signal research log</h2><span class="muted" id="logHint">Signals are recorded when a model state changes</span></div><div class="table-wrap"><table><thead><tr><th>TIME</th><th>MARKET</th><th>MODEL</th><th>OBSERVATION</th><th>HEURISTIC SCORE</th><th>ENTRY PRICE</th><th>FORWARD CHECK</th></tr></thead><tbody id="logBody"><tr><td colspan="7" class="empty">Waiting for live market data.</td></tr></tbody></table></div></section>
+<div class="notice"><b>Risk & methodology:</b> Synthetic indices are algorithmically generated. Heuristic scores are not probabilities, and indicator patterns do not establish a predictive edge. This dashboard does not execute trades. Contract availability and terms must be confirmed in your Deriv account. Historical and out-of-sample validation are required before relying on any model.</div>
 <footer class="footer"><span>VOLATILITY LAB · LIVE MARKET RESEARCH</span><span>Public market data · No account token required</span></footer>
 </main>
 <script>
@@ -54,7 +54,7 @@ function mapSymbols(){
  configs.forEach(c=>{
   const old=previous[c.id];
   const m=old&&old.symbol===c.symbol?Object.assign(old,c,{sub:null}):{...c,history:[],last:null,prevSignal:'',sub:null,contractVerified:false,isFocused:false,focusScore:0};
-  state.markets[c.id]=m;
+  m.liveTicks=[];state.markets[c.id]=m;
   const historyReq=++state.req;state.historyRequests[historyReq]=m.id;
   send({ticks_history:m.symbol,count:60,end:'latest',style:'ticks',req_id:historyReq});
   const candleReq=++state.req;state.candleHistoryRequests[candleReq]=m.id;
@@ -71,7 +71,7 @@ function mapSymbols(){
 }
 function onHistory(d){
  const req=d.req_id||(d.echo_req&&d.echo_req.req_id),mId=state.historyRequests&&state.historyRequests[req];if(!mId)return;delete state.historyRequests[req];
- const m=state.markets[mId],prices=d.history&&d.history.prices||[],times=d.history&&d.history.times||[];const rows=prices.map((price,i)=>({price:Number(price),time:Number(times[i])})).filter(x=>Number.isFinite(x.price)&&Number.isFinite(x.time));const live=m.history||[];const merged=new Map();rows.concat(live).forEach(x=>merged.set(x.time,x));m.history=Array.from(merged.values()).sort((a,b)=>a.time-b.time).slice(-180);if(m.history.length){m.last=m.history[m.history.length-1].price;$('sample-'+m.id).textContent=Math.min(m.history.length,60)+' / 60';$('price-'+m.id).textContent=fmt(m.last);updateMetrics(m);drawChart(m);$('reason-'+m.id).textContent='Historical warm-up merged with live ticks';}
+ const m=state.markets[mId],prices=d.history&&d.history.prices||[],times=d.history&&d.history.times||[];const rows=prices.map((price,i)=>({price:Number(price),time:Number(times[i])})).filter(x=>Number.isFinite(x.price)&&Number.isFinite(x.time));const live=m.liveTicks||[];m.history=rows.concat(live).sort((a,b)=>a.time-b.time).slice(-180);m.liveTicks=[];if(m.history.length){m.last=m.history[m.history.length-1].price;$('sample-'+m.id).textContent=Math.min(m.history.length,60)+' / 60';$('price-'+m.id).textContent=fmt(m.last);updateMetrics(m);drawChart(m);$('reason-'+m.id).textContent='Historical warm-up merged with live ticks';}
 }
 function onContracts(d){
  const req=d.req_id||(d.echo_req&&d.echo_req.req_id),mId=state.contractRequests[req];if(!mId)return;
@@ -89,8 +89,7 @@ function onContracts(d){
 function onTick(t){
  const m=Object.values(state.markets).find(x=>x.symbol===t.symbol);if(!m)return;
  const p=Number(t.quote),tickTime=Number(t.epoch)||Date.now()/1000;if(!Number.isFinite(p))return;
- if(m.history.length&&m.history[m.history.length-1].time===tickTime)return;
- m.last=p;m.history.push({price:p,time:tickTime});if(m.history.length>180)m.history.shift();updateLiveCandle(m,p,tickTime);trackOutcome(m,p);
+ m.last=p;const liveTick={price:p,time:tickTime};m.history.push(liveTick);if(!m.liveTicks)m.liveTicks=[];m.liveTicks.push(liveTick);if(m.liveTicks.length>180)m.liveTicks.shift();if(m.history.length>180)m.history.shift();updateLiveCandle(m,p,tickTime);trackOutcome(m,p);
  state.ticks++;$('tickCount').textContent=state.ticks.toLocaleString();
  $('price-'+m.id).textContent=fmt(p);
  const h=m.history,delta=h.length>1?p-h[h.length-2].price:0;
@@ -180,11 +179,11 @@ function evaluate(m){
   if(width<.035&&!outside){signal='RANGE STABILITY';why='Recent dispersion is relatively contained';conf= Math.min(72,50+(0.035-width)*250);}
   else{signal='RANGE UNSTABLE';why='Recent price dispersion is elevated';conf=0;}
  }
- m.focusSignal=signal;m.focusReason=why+(conf?' · '+Math.round(conf)+'% model score':'');const el=$('signal-'+m.id);el.textContent=signal;el.className=signal==='RISE'?'up':signal==='FALL'?'down':'wait';$('reason-'+m.id).textContent=m.focusReason;renderFocusCards(Object.values(state.markets).filter(x=>x.isFocused).sort((a,b)=>b.focusScore-a.focusScore));
+ m.focusSignal=signal;m.focusReason=why+(conf?' · heuristic score '+Math.round(conf)+'/78':'');const el=$('signal-'+m.id);el.textContent=signal;el.className=signal==='RISE'?'up':signal==='FALL'?'down':'wait';$('reason-'+m.id).textContent=m.focusReason;renderFocusCards(Object.values(state.markets).filter(x=>x.isFocused).sort((a,b)=>b.focusScore-a.focusScore));
  const signature=signal+'|'+why;if(signature!==m.prevSignal){m.prevSignal=signature;if((signal==='RISE'||signal==='FALL')&&!m.pending)addLog(m,signal,conf,last);}
 }
 function addLog(m,s,c,p){
- const item={time:new Date().toLocaleTimeString(),market:m.name,model:m.kind,signal:s,confidence:Math.round(c)+'%',price:fmt(p),outcome:'PENDING'};
+ const item={time:new Date().toLocaleTimeString(),market:m.name,model:m.kind,signal:s,score:Math.round(c)+'/78',price:fmt(p),outcome:'PENDING'};
  item.direction=s==='RISE'?'UP':'DOWN';item.remaining=5;item.entry=p;
  m.pending=item;state.logs.unshift(item);if(state.logs.length>60)state.logs.pop();saveLabState();renderLog();
 }
@@ -197,7 +196,7 @@ function renderLog(){
  $('signalCount').textContent=state.logs.length;
  const resolved=state.logs.filter(x=>x.outcome!=='PENDING');const directional=resolved.filter(x=>x.model==='Rise / Fall');const dirOk=directional.filter(x=>x.outcome==='DIRECTION ALIGNED').length;
  $('logHint').textContent=resolved.length?'Rise/Fall: '+dirOk+'/'+directional.length+' aligned after 5 ticks · research only':'Signals are checked over the next 5 Rise/Fall ticks';
- $('logBody').innerHTML=state.logs.length?state.logs.map(x=>'<tr><td>'+escapeHtml(x.time)+'</td><td>'+escapeHtml(x.market)+'</td><td>'+escapeHtml(x.model)+'</td><td>'+escapeHtml(x.signal)+'</td><td>'+escapeHtml(x.confidence)+'</td><td>'+escapeHtml(x.price)+'</td><td>'+escapeHtml(x.outcome)+'</td></tr>').join(''):'<tr><td colspan="7" class="empty">No signals recorded yet.</td></tr>';
+ $('logBody').innerHTML=state.logs.length?state.logs.map(x=>'<tr><td>'+escapeHtml(x.time)+'</td><td>'+escapeHtml(x.market)+'</td><td>'+escapeHtml(x.model)+'</td><td>'+escapeHtml(x.signal)+'</td><td>'+escapeHtml(x.score||x.confidence||'—')+'</td><td>'+escapeHtml(x.price)+'</td><td>'+escapeHtml(x.outcome)+'</td></tr>').join(''):'<tr><td colspan="7" class="empty">No signals recorded yet.</td></tr>';
 }
 $('connectBtn').addEventListener('click',connect);
 window.addEventListener('online',()=>{if(!state.connected)connect();});window.addEventListener('offline',()=>setStatus(false,'Device offline · waiting for network'));
