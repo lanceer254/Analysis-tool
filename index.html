@@ -199,21 +199,27 @@ function refreshFocus(){
  }).join(''):'<span class="focus-empty">No eligible markets yet. Each market needs 35 ticks and a verified supported contract.</span>';
 }
 function evaluate(m){
- if(!m.isFocused){m.focusSignal='MONITORING ONLY';m.focusReason='Outside the current research watchlist';$('signal-'+m.id).textContent=m.focusSignal;$('signal-'+m.id).className='wait';$('reason-'+m.id).textContent=m.focusReason;return;}
- if(m.kind!=='Rise / Fall'){m.focusSignal='MARKET MONITORING';m.focusReason='No supported Rise / Fall contract';$('signal-'+m.id).textContent=m.focusSignal;$('reason-'+m.id).textContent=m.focusReason;return;}
+ if(!m.isFocused){m.tenTickSignal=null;m.focusSignal='MONITORING ONLY';m.focusReason='Outside the current research watchlist';$('signal-'+m.id).textContent=m.focusSignal;$('signal-'+m.id).className='wait';$('reason-'+m.id).textContent=m.focusReason;return;}
+ if(m.kind!=='Rise / Fall'){m.tenTickSignal=null;m.focusSignal='MARKET MONITORING';m.focusReason='No supported Rise / Fall contract';$('signal-'+m.id).textContent=m.focusSignal;$('reason-'+m.id).textContent=m.focusReason;return;}
  const f=volumeFeatures(m);if(!f){m.focusSignal='COLLECTING DATA';m.focusReason='Need 12+ ticks with price movement';$('signal-'+m.id).textContent=m.focusSignal;$('signal-'+m.id).className='wait';$('reason-'+m.id).textContent=m.focusReason;return;}
- let signal='NO CLEAR EDGE',why='Short-term momentum is mixed',strength=0;
- const up=f.move3>0&&f.move5>0&&f.pressure3>=.33&&f.pressure5>=.35&&f.z3>=.55&&f.z5>=.45;
- const down=f.move3<0&&f.move5<0&&f.pressure3<=-.33&&f.pressure5<=-.35&&f.z3<=-.55&&f.z5<=-.45;
- const reversal=(f.move3>0&&f.move5<0)||(f.move3<0&&f.move5>0);
- if(up&&!reversal){signal='RISE';why='3–5 tick upward impulse';strength=Math.min(99,Math.round(50+Math.min(25,Math.abs(f.z3)*12)+Math.min(24,Math.abs(f.pressure5)*24)));}
- else if(down&&!reversal){signal='FALL';why='3–5 tick downward impulse';strength=Math.min(99,Math.round(50+Math.min(25,Math.abs(f.z3)*12)+Math.min(24,Math.abs(f.pressure5)*24)));}
- else if(reversal)why='Possible reversal · confirmation required';
- if((m.focusSignal==='RISE'||m.focusSignal==='FALL')&&signal==='NO CLEAR EDGE')m.signalExpiresAt=(m.tickCount||0)+3;
- if(signal==='NO CLEAR EDGE'&&m.signalExpiresAt&&(m.tickCount||0)<=m.signalExpiresAt)why='Setup fading · no fresh entry';
- m.focusSignal=signal;m.focusReason=why+(strength?' · setup strength '+strength+'/99':'');const el=$('signal-'+m.id);el.textContent=signal;el.className=signal==='RISE'?'up':signal==='FALL'?'down':'wait';$('reason-'+m.id).textContent=m.focusReason;
+ const up=f.move3>0&&f.move5>0&&f.move10>0&&f.pressure3>=.67&&f.pressure5>=.60&&f.pressure10>=.40&&f.z3>=.70&&f.z5>=.60&&f.z10>=.50;
+ const down=f.move3<0&&f.move5<0&&f.move10<0&&f.pressure3<=-.67&&f.pressure5<=-.60&&f.pressure10<=-.40&&f.z3<=-.70&&f.z5<=-.60&&f.z10<=-.50;
+ const raw=up?'RISE':down?'FALL':null,now=m.tickCount||0;
+ if(m.tenTickSignal){
+  const age=now-m.tenTickSignal.tickAt,opposed=m.tenTickSignal.direction==='RISE'?down:up;
+  if(opposed){m.tenTickSignal=null;m.focusReason='10-tick setup invalidated by strong opposite impulse';}
+  else if(age>=10)m.tenTickSignal=null;
+ }
+ if(!m.tenTickSignal&&raw){m.tenTickSignal={direction:raw,tickAt:now,entry:m.last};const strength=Math.min(99,Math.round(55+Math.min(20,Math.abs(f.z3)*8)+Math.min(14,Math.abs(f.z10)*8)+Math.min(10,Math.abs(f.pressure10)*10)));addLog(m,raw,strength,m.last);}
+ if(m.tenTickSignal){
+  const age=now-m.tenTickSignal.tickAt,remaining=Math.max(0,10-age),signal=m.tenTickSignal.direction;
+  m.focusSignal=signal;m.focusReason='10-tick confirmed setup · '+remaining+' ticks remaining · cancels on strong opposite impulse';
+ }else{
+  m.focusSignal='NO CLEAR EDGE';
+  if(!m.focusReason||!m.focusReason.includes('invalidated'))m.focusReason=raw?'Waiting for next confirmation window':'Strict 3/5/10-tick alignment not met';
+ }
+ const el=$('signal-'+m.id);el.textContent=m.focusSignal;el.className=m.focusSignal==='RISE'?'up':m.focusSignal==='FALL'?'down':'wait';$('reason-'+m.id).textContent=m.focusReason;
  renderFocusCards(Object.values(state.markets).filter(x=>x.isFocused).sort((a,b)=>b.focusScore-a.focusScore));
- if(signal==='RISE'||signal==='FALL'){const changed=signal!==m.lastLoggedDirection,elapsed=(m.tickCount||0)-(m.lastSignalTick||0);if(changed||elapsed>=10){m.lastLoggedDirection=signal;m.lastSignalTick=m.tickCount||0;addLog(m,signal,strength,m.last);}}
 }
 function addLog(m,s,c,p){
  const item={time:new Date().toLocaleTimeString(),market:m.name,model:'Fast tick impulse',signal:s,score:Math.round(c)+'/99 setup strength',price:fmt(p),outcomes:{1:'PENDING',3:'PENDING',5:'PENDING',10:'PENDING'}};
