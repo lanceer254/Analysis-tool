@@ -302,24 +302,34 @@ function evaluate(m){
  const up=f.move3>0&&f.move5>0&&f.move10>0&&f.pressure3>=.67&&f.pressure5>=.60&&f.pressure10>=.40&&f.z3>=.70&&f.z5>=.60&&f.z10>=.50;
  const down=f.move3<0&&f.move5<0&&f.move10<0&&f.pressure3<=-.67&&f.pressure5<=-.60&&f.pressure10<=-.40&&f.z3<=-.70&&f.z5<=-.60&&f.z10<=-.50;
  const raw=up?'RISE':down?'FALL':null,now=m.tickCount||0;
+ // Require the same strict directional setup on two consecutive incoming ticks.
+ // This is a noise filter, not a guarantee that the next ten ticks will agree.
+ if(raw&&m.signalCandidate===raw)m.signalCandidateCount=(m.signalCandidateCount||0)+1;
+ else{m.signalCandidate=raw;m.signalCandidateCount=raw?1:0;}
+ const confirmedRaw=m.signalCandidateCount>=2?raw:null;
  if(m.tenTickSignal){
   const age=now-m.tenTickSignal.tickAt,opposed=m.tenTickSignal.direction==='RISE'?down:up;
   if(opposed){m.tenTickSignal=null;m.focusReason='10-tick setup invalidated by strong opposite impulse';}
   else if(age>=10)m.tenTickSignal=null;
  }
- if(!m.tenTickSignal&&raw){m.tenTickSignal={direction:raw,tickAt:now,entry:m.last};const strength=Math.min(99,Math.round(55+Math.min(20,Math.abs(f.z3)*8)+Math.min(14,Math.abs(f.z10)*8)+Math.min(10,Math.abs(f.pressure10)*10)));addLog(m,raw,strength,m.last);}
+ const cooldownReady=!m.lastSignalTick||now-m.lastSignalTick>=10;
+ if(!m.tenTickSignal&&confirmedRaw&&cooldownReady){
+  m.tenTickSignal={direction:confirmedRaw,tickAt:now,entry:m.last};m.lastSignalTick=now;
+  const strength=Math.min(99,Math.round(55+Math.min(20,Math.abs(f.z3)*8)+Math.min(14,Math.abs(f.z10)*8)+Math.min(10,Math.abs(f.pressure10)*10)));
+  addLog(m,confirmedRaw,strength,m.last);
+ }
  if(m.tenTickSignal){
   const age=now-m.tenTickSignal.tickAt,remaining=Math.max(0,10-age),signal=m.tenTickSignal.direction;
-  m.focusSignal=signal;m.focusReason='10-tick confirmed setup · '+remaining+' ticks remaining · cancels on strong opposite impulse';
+  m.focusSignal=signal;m.focusReason='2-tick confirmation · '+remaining+' ticks remaining · cancels on strong opposite impulse';
  }else{
   m.focusSignal='NO CLEAR EDGE';
-  if(!m.focusReason||!m.focusReason.includes('invalidated'))m.focusReason=raw?'Waiting for next confirmation window':'Strict 3/5/10-tick alignment not met';
+  if(!m.focusReason||!m.focusReason.includes('invalidated'))m.focusReason=raw?'Checking second-tick confirmation':'Strict 3/5/10-tick alignment not met';
  }
  const el=$('signal-'+m.id);el.textContent=m.focusSignal;el.className=m.focusSignal==='RISE'?'up':m.focusSignal==='FALL'?'down':'wait';$('reason-'+m.id).textContent=m.focusReason;
  renderFocusCards(Object.values(state.markets).filter(x=>x.isFocused).sort((a,b)=>b.focusScore-a.focusScore));
 }
 function addLog(m,s,c,p){
- const item={time:new Date().toLocaleTimeString(),market:m.name,model:'Fast tick impulse',signal:s,score:Math.round(c)+'/99 setup strength',price:fmt(p),outcomes:{1:'PENDING',3:'PENDING',5:'PENDING',10:'PENDING'}};
+ const item={time:new Date().toLocaleTimeString(),market:m.name,model:'2-tick confirmed impulse',signal:s,score:Math.round(c)+'/99 setup strength',price:fmt(p),outcomes:{1:'PENDING',3:'PENDING',5:'PENDING',10:'PENDING'}};
  item.direction=s==='RISE'?'UP':'DOWN';item.entry=p;item.tickAt=m.tickCount||0;
  if(!m.pendingOutcomes)m.pendingOutcomes=[];m.pendingOutcomes.push(item);state.logs.unshift(item);if(state.logs.length>120)state.logs.pop();saveLabState();renderLog();
 }
