@@ -71,7 +71,7 @@ function mapSymbols(){
 }
 function onHistory(d){
  const req=d.req_id||(d.echo_req&&d.echo_req.req_id),mId=state.historyRequests&&state.historyRequests[req];if(!mId)return;delete state.historyRequests[req];
- const m=state.markets[mId],prices=d.history&&d.history.prices||[],times=d.history&&d.history.times||[];const rows=prices.map((price,i)=>({price:Number(price),time:Number(times[i])})).filter(x=>Number.isFinite(x.price)&&Number.isFinite(x.time));const live=m.liveTicks||[];m.history=rows.concat(live).sort((a,b)=>a.time-b.time).slice(-5000);m.liveTicks=[];buildTrendMemory(m);cacheTickHistory(m);if(m.history.length){m.last=m.history[m.history.length-1].price;buildTrendMemory(m);$('sample-'+m.id).textContent=Math.min(m.history.length,60)+' / 60';$('price-'+m.id).textContent=fmt(m.last);updateMetrics(m);drawChart(m);$('reason-'+m.id).textContent='Historical warm-up merged with live ticks';}
+ const m=state.markets[mId],prices=d.history&&d.history.prices||[],times=d.history&&d.history.times||[];const rows=prices.map((price,i)=>({price:Number(price),time:Number(times[i])})).filter(x=>Number.isFinite(x.price)&&Number.isFinite(x.time));const live=m.liveTicks||[];m.history=rows.concat(live).sort((a,b)=>a.time-b.time).slice(-5000);m.liveTicks=[];cacheTickHistory(m);if(m.history.length){m.last=m.history[m.history.length-1].price;buildTrendMemory(m);$('sample-'+m.id).textContent=Math.min(m.history.length,60)+' / 60';$('price-'+m.id).textContent=fmt(m.last);updateMetrics(m);drawChart(m);$('reason-'+m.id).textContent='Historical warm-up merged with live ticks';}
 }
 function onContracts(d){
  const req=d.req_id||(d.echo_req&&d.echo_req.req_id),mId=state.contractRequests[req];if(!mId)return;
@@ -89,7 +89,7 @@ function onContracts(d){
 function onTick(t){
  const m=Object.values(state.markets).find(x=>x.symbol===t.symbol);if(!m)return;
  const p=Number(t.quote),tickTime=Number(t.epoch)||Date.now()/1000;if(!Number.isFinite(p))return;
- m.last=p;m.tickCount=(m.tickCount||0)+1;const liveTick={price:p,time:tickTime};m.history.push(liveTick);if(!m.liveTicks)m.liveTicks=[];m.liveTicks.push(liveTick);if(m.liveTicks.length>5000)m.liveTicks.shift();if(m.history.length>5000)m.history.shift();updateLiveCandle(m,p,tickTime);trackOutcome(m,p);if(m.tickCount%25===0)cacheTickHistory(m);
+ m.last=p;m.tickCount=(m.tickCount||0)+1;const liveTick={price:p,time:tickTime};m.history.push(liveTick);if(!m.liveTicks)m.liveTicks=[];m.liveTicks.push(liveTick);if(m.liveTicks.length>5000)m.liveTicks.shift();if(m.history.length>5000)m.history.shift();updateLiveCandle(m,p,tickTime);trackOutcome(m,p);updateLiveMemory(m);if(m.tickCount%25===0)cacheTickHistory(m);
  state.ticks++;$('tickCount').textContent=state.ticks.toLocaleString();
  $('price-'+m.id).textContent=fmt(p);
  const h=m.history,delta=h.length>1?p-h[h.length-2].price:0;
@@ -126,6 +126,11 @@ function outcomeClass(change,threshold){return change>threshold?'UP':change<-thr
 function buildTrendMemory(m){
  const h=m.history||[],samples=[];for(let i=25;i<h.length-20;i+=5){const f=memoryFeatures(h,i);if(!f)continue;const outcomes={};MEMORY_HORIZONS.forEach(k=>{const change=h[i+k].price-h[i].price;outcomes[k]=outcomeClass(change,f.sd*.35);});samples.push({features:f.features,outcomes,price:h[i].price,time:h[i].time});}
  memorySamplesByMarket[m.id]=samples.slice(-MEMORY_MAX_SAMPLES);m.memoryBuiltAt=Date.now();renderTrendMemory();updateTrendMemoryRow(m);
+}
+function updateLiveMemory(m){
+ const h=m.history||[],idx=h.length-1;if(!m.liveMemoryPending)m.liveMemoryPending=[];
+ m.liveMemoryPending.forEach(p=>{const elapsed=(m.tickCount||0)-p.tickAt;MEMORY_HORIZONS.forEach(k=>{if(!p.outcomes[k]&&elapsed>=k){const change=m.last-p.entry;p.outcomes[k]=outcomeClass(change,p.sd*.35);}});if(p.outcomes[20]){const arr=memorySamplesByMarket[m.id]||(memorySamplesByMarket[m.id]=[]);arr.push({features:p.features,outcomes:p.outcomes,price:p.entry,time:p.time});if(arr.length>MEMORY_MAX_SAMPLES)arr.splice(0,arr.length-MEMORY_MAX_SAMPLES);p.done=true;}});m.liveMemoryPending=m.liveMemoryPending.filter(p=>!p.done);
+ if((m.tickCount||0)%5===0){const f=memoryFeatures(h,idx);if(f)m.liveMemoryPending.push({features:f.features,sd:f.sd,entry:m.last,time:h[idx].time,tickAt:m.tickCount,outcomes:{}});}
 }
 function trendMemoryResult(m){
  const samples=memorySamplesByMarket[m.id]||[],h=m.history||[],cur=memoryFeatures(h,h.length-1);if(!cur||samples.length<5)return null;
