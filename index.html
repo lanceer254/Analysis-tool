@@ -99,7 +99,7 @@ function onTick(t){
  $('onlineCount').textContent=configs.filter(c=>state.markets[c.id].history.length>0).length+' / '+configs.length;
 }
 function ema(values,period){if(values.length<period)return null;const k=2/(period+1);let v=values.slice(0,period).reduce((a,b)=>a+b,0)/period;for(let i=period;i<values.length;i++)v=values[i]*k+v*(1-k);return v;}
-function rsi(values,period){if(values.length<=period)return null;let gain=0,loss=0;for(let i=values.length-period;i<values.length;i++){const d=values[i]-values[i-1];if(d>0)gain+=d;else loss-=d;}if(loss===0)return 100;return 100-100/(1+gain/loss);}
+function rsi(values,period){if(values.length<=period)return null;let gain=0,loss=0;for(let i=values.length-period;i<values.length;i++){const d=values[i]-values[i-1];if(d>0)gain+=d;else loss-=d;}if(gain===0&&loss===0)return 50;if(loss===0)return 100;if(gain===0)return 0;return 100-100/(1+gain/loss);}
 const RISE_FALL_MARKETS=['Volatility 25 Index','Volatility 50 Index','Volatility 75 Index','Volatility 100 Index','Volatility 25 (1s) Index','Volatility 75 (1s) Index'];
 const LAB_STRATEGIES=['EMA Trend','RSI Reversal','5-Tick Momentum','Triple Confirmation','20-Tick Breakout'];
 const LAB_STORAGE_KEY='volatility-lab-v1';
