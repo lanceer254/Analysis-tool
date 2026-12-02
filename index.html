@@ -201,7 +201,7 @@ function onTick(t){
  updateMetrics(m);drawChart(m);if(state.ticks%5===0)refreshFocus();evaluate(m);if(state.ticks%5===0)updateTrendMemoryRow(m);
  $('onlineCount').textContent=configs.filter(c=>state.markets[c.id].history.length>0).length+' / '+configs.length;
 }
-const RISE_FALL_MARKETS=['Volatility 25 Index','Volatility 50 Index','Volatility 75 Index','Volatility 100 Index','Volatility 25 (1s) Index','Volatility 75 (1s) Index'];
+const RISE_FALL_MARKETS=['Volatility 10 Index','Volatility 10 (1s) Index','Volatility 25 Index','Volatility 25 (1s) Index','Volatility 50 Index','Volatility 50 (1s) Index','Volatility 75 Index','Volatility 75 (1s) Index','Volatility 100 Index','Volatility 100 (1s) Index'];
 const LAB_STORAGE_KEY='volatility-research-log-v2';
 function saveLabState(){try{localStorage.setItem(LAB_STORAGE_KEY,JSON.stringify({version:2,savedAt:Date.now(),logs:state.logs.slice(0,60)}));}catch(_){}}
 function restoreLabState(){try{const raw=localStorage.getItem(LAB_STORAGE_KEY);if(!raw)return;const saved=JSON.parse(raw);if(!saved||saved.version!==2)return;if(Array.isArray(saved.logs)){state.logs=saved.logs.slice(0,120).filter(x=>x&&typeof x.market==='string'&&typeof x.signal==='string');state.logs.forEach(x=>{if(x.outcome==='PENDING')x.outcome='INTERRUPTED · page refreshed';if(x.outcomes){[1,3,5,10].forEach(k=>{if(x.outcomes[k]==='PENDING')x.outcomes[k]='INTERRUPTED';});}});}}catch(_){}}
