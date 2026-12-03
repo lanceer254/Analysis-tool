@@ -189,9 +189,19 @@ function onContracts(d){
  else{el.textContent='Rise / Fall not confirmed for this market';el.className='contract-status no';m.contractVerified=false;}
  m.availableContracts=types;refreshFocus();$('kind-'+m.id).textContent=m.kind;$('foot-'+m.id).textContent=m.model+' · API-supported contracts only';
 }
+function shouldAcceptLiveTick(m,price,tickTime){
+ const latest=m.history&&m.history.length?m.history[m.history.length-1]:null;
+ if(!latest)return true;
+ // Drop replayed duplicate messages and out-of-order timestamps. Different quotes
+ // within the same epoch remain valid because synthetic ticks can arrive rapidly.
+ if(tickTime<latest.time)return false;
+ if(tickTime===latest.time&&price===latest.price)return false;
+ return true;
+}
 function onTick(t){
  const m=Object.values(state.markets).find(x=>x.symbol===t.symbol);if(!m)return;
- const p=Number(t.quote),tickTime=Number(t.epoch)||Date.now()/1000;if(!Number.isFinite(p))return;
+ const p=Number(t.quote),tickTime=Number(t.epoch)||Date.now()/1000;if(!Number.isFinite(p)||!Number.isFinite(tickTime))return;
+ if(!shouldAcceptLiveTick(m,p,tickTime))return;
  m.last=p;m.tickCount=(m.tickCount||0)+1;const liveTick={price:p,time:tickTime};m.history.push(liveTick);if(!m.liveTicks)m.liveTicks=[];m.liveTicks.push(liveTick);if(m.liveTicks.length>5000)m.liveTicks.shift();if(m.history.length>5000)m.history.shift();updateLiveCandle(m,p,tickTime);trackOutcome(m,p);updateLiveMemory(m);if(m.tickCount%100===0)cacheTickHistory(m);
  state.ticks++;$('tickCount').textContent=state.ticks.toLocaleString();
  $('price-'+m.id).textContent=fmt(p);
