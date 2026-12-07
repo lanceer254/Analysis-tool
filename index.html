@@ -189,7 +189,11 @@ function onContracts(d){
  else{el.textContent='Rise / Fall not confirmed for this market';el.className='contract-status no';m.contractVerified=false;}
  m.availableContracts=types;refreshFocus();$('kind-'+m.id).textContent=m.kind;$('foot-'+m.id).textContent=m.model+' · API-supported contracts only';
 }
-function shouldAcceptLiveTick(m,price,tickTime){
+function shouldAcceptLiveTick(m,price,tickTime,now=Date.now()/1000){
+ // Public live feed ticks should be positive and close to wall-clock time.
+ // A 24-hour age allowance tolerates long pauses without admitting stale replays.
+ if(!Number.isFinite(price)||price<=0||!Number.isFinite(tickTime)||tickTime<=0)return false;
+ if(tickTime>now+60||tickTime<now-86400)return false;
  const latest=m.history&&m.history.length?m.history[m.history.length-1]:null;
  if(!latest)return true;
  // Drop replayed duplicate messages and out-of-order timestamps. Different quotes
