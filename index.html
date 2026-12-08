@@ -355,8 +355,8 @@ function trackOutcome(m,p){
 }
 function renderLog(){
  $('signalCount').textContent=state.logs.length;
- const accuracy=[1,3,5,10].map(k=>{const rows=state.logs.filter(x=>x.outcomes&&x.outcomes[k]&&x.outcomes[k]!=='PENDING'&&x.outcomes[k]!=='INTERRUPTED'),wins=rows.filter(x=>x.outcomes[k]==='ALIGNED').length,losses=rows.filter(x=>x.outcomes[k]==='MISALIGNED').length,flats=rows.filter(x=>x.outcomes[k]==='FLAT').length,n=wins+losses;return k+'t '+(n?Math.round(wins/n*100)+'% ('+wins+'/'+n+')':'—')+(flats?' · '+flats+' flat':'');});
- $('logHint').textContent=accuracy.join(' | ')+' · flat outcomes excluded; setup strength is not probability';
+ const accuracy=[1,3,5,10].map(k=>{const rows=state.logs.filter(x=>x.outcomes&&x.outcomes[k]),wins=rows.filter(x=>x.outcomes[k]==='ALIGNED').length,losses=rows.filter(x=>x.outcomes[k]==='MISALIGNED').length,flats=rows.filter(x=>x.outcomes[k]==='FLAT').length,pending=rows.filter(x=>x.outcomes[k]==='PENDING').length,interrupted=rows.filter(x=>x.outcomes[k]==='INTERRUPTED'||String(x.outcomes[k]).startsWith('INTERRUPTED ·')).length,completed=wins+losses+flats,decisive=wins+losses;return k+'t '+(decisive?Math.round(wins/decisive*100)+'% ('+wins+'/'+decisive+' decisive)':'—')+' · '+completed+' complete · '+flats+' flat · '+pending+' pending · '+interrupted+' interrupted';});
+ $('logHint').textContent=accuracy.join(' | ')+' · hit rate uses decisive outcomes only; flat, pending and interrupted counts shown separately; setup strength is not probability';
  $('logBody').innerHTML=state.logs.length?state.logs.map(x=>'<tr><td>'+escapeHtml(x.time)+'</td><td>'+escapeHtml(x.market)+'</td><td>'+escapeHtml(x.model)+'</td><td>'+escapeHtml(x.signal)+'</td><td>'+escapeHtml(x.score||'—')+'</td><td>'+escapeHtml(x.price)+'</td><td>'+escapeHtml(x.outcomes&&x.outcomes[1]||'—')+'</td><td>'+escapeHtml(x.outcomes&&x.outcomes[3]||'—')+'</td><td>'+escapeHtml(x.outcomes&&x.outcomes[5]||'—')+'</td><td>'+escapeHtml(x.outcomes&&x.outcomes[10]||'—')+'</td></tr>').join(''):'<tr><td colspan="10" class="empty">No signals recorded yet.</td></tr>';
 }
 $('connectBtn').addEventListener('click',connect);
