@@ -361,7 +361,7 @@ function renderLog(){
 }
 $('connectBtn').addEventListener('click',connect);
 window.addEventListener('online',()=>{if(!state.connected)connect();});window.addEventListener('offline',()=>setStatus(false,'Device offline · waiting for network'));
-$('clearBtn').addEventListener('click',()=>{state.logs=[];Object.values(state.markets).forEach(m=>{m.prevSignal='';m.lastSignalTick=0;m.pendingOutcomes=[];});saveLabState();renderLog();});
+$('clearBtn').addEventListener('click',()=>{if(!state.logs.length)return;if(!window.confirm('Clear all saved signal research observations? This cannot be undone.'))return;state.logs=[];Object.values(state.markets).forEach(m=>{m.prevSignal='';m.lastSignalTick=0;m.pendingOutcomes=[];});saveLabState();renderLog();});
 $('clock').textContent=new Date().toLocaleTimeString();setInterval(()=>$('clock').textContent=new Date().toLocaleTimeString(),1000);
 restoreLabState();renderCards();renderLog();renderTrendMemory();connect();
 })();
