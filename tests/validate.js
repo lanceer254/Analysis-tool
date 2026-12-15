@@ -12,7 +12,7 @@ new vm.Script(script, { filename: 'index.html:inline-script' });
 
 const sanitizerLine = script.split('\n').find(line => line.startsWith('function sanitizeCachedTicks('));
 assert.ok(sanitizerLine, 'sanitizeCachedTicks function should be present');
-const sanitize = vm.runInNewContext('(' + sanitizerLine.replace(/^function sanitizeCachedTicks/, 'function') + ')');
+const sanitize = vm.runInNewContext('(' + sanitizerLine.replace(/^function sanitizeCachedTicks/, 'function ') + ')');
 const now = 1_800_000_000_000;
 const sec = now / 1000;
 const input = [
