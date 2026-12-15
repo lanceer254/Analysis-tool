@@ -4,13 +4,15 @@ const fs = require('node:fs');
 const vm = require('node:vm');
 
 const html = fs.readFileSync('index.html', 'utf8');
-const scripts = [...html.matchAll(/<script>([\\s\\S]*?)<\\/script>/gi)];
-assert.equal(scripts.length, 1, 'expected one inline application script');
-new vm.Script(scripts[0][1], { filename: 'index.html:inline-script' });
+const open = html.indexOf('<script>');
+const close = html.indexOf('</script>', open);
+assert.ok(open >= 0 && close > open, 'inline application script should exist');
+const script = html.slice(open + 8, close);
+new vm.Script(script, { filename: 'index.html:inline-script' });
 
-const match = scripts[0][1].match(/function sanitizeCachedTicks\\(input,now=Date\\.now\\(\\)\\)\\{[^\\n]*\\}/);
-assert.ok(match, 'sanitizeCachedTicks function should be present');
-const sanitize = vm.runInNewContext('(' + match[0] + ')');
+const sanitizerLine = script.split('\n').find(line => line.startsWith('function sanitizeCachedTicks('));
+assert.ok(sanitizerLine, 'sanitizeCachedTicks function should be present');
+const sanitize = vm.runInNewContext('(' + sanitizerLine.replace(/^function sanitizeCachedTicks/, 'function') + ')');
 const now = 1_800_000_000_000;
 const sec = now / 1000;
 const input = [
