@@ -25,11 +25,11 @@ const input = [
   { time: sec - 6 * 60 * 60 - 1, price: 104 }
 ];
 const result = sanitize(input, now);
-assert.deepEqual(result.map(x => [x.time, x.price]), [
+assert.equal(JSON.stringify(result.map(x => [x.time, x.price])), JSON.stringify([
   [sec - 30, 100], [sec - 20, 101], [sec - 10, 102]
-]);
-assert.deepEqual(sanitize(null, now), []);
-assert.deepEqual(sanitize([], NaN), []);
+]));
+assert.equal(sanitize(null, now).length, 0);
+assert.equal(sanitize([], NaN).length, 0);
 const sameTimeDifferentPrice = sanitize([
   { time: sec - 1, price: 7 }, { time: sec - 1, price: 8 }
 ], now);
