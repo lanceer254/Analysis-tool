@@ -39,9 +39,30 @@ const capped = sanitize(Array.from({length: 5002}, (_, i) => ({
 })), now);
 assert.equal(capped.length, 5000);
 assert.equal(capped[0].price, 3);
+
+// Boundary regression: the documented freshness and clock-skew limits are inclusive.
+const boundaries = sanitize([
+  { time: sec - 6 * 60 * 60, price: 10 },
+  { time: sec + 60, price: 11 },
+  { time: sec - 6 * 60 * 60 - 0.001, price: 12 },
+  { time: sec + 60.001, price: 13 }
+], now);
+assert.equal(JSON.stringify(boundaries.map(x => x.price)), JSON.stringify([10, 11]));
+
+// Invalid numeric values must not leak into cached history.
+const invalidNumbers = sanitize([
+  { time: sec - 1, price: Infinity },
+  { time: NaN, price: 14 },
+  { time: sec - 1, price: -1 },
+  { time: sec - 1, price: 15 }
+], now);
+assert.equal(JSON.stringify(invalidNumbers.map(x => x.price)), JSON.stringify([15]));
+
 console.log('PASS: inline JavaScript syntax');
 console.log('PASS: non-adjacent duplicate removal');
 console.log('PASS: distinct prices at same timestamp retained');
 console.log('PASS: invalid, stale and future ticks rejected');
 console.log('PASS: invalid inputs return empty history');
 console.log('PASS: history capped at 5,000 ticks');
+console.log('PASS: freshness and future-skew boundaries are inclusive');
+console.log('PASS: non-finite and negative prices are rejected');
