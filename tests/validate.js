@@ -66,3 +66,17 @@ console.log('PASS: invalid inputs return empty history');
 console.log('PASS: history capped at 5,000 ticks');
 console.log('PASS: freshness and future-skew boundaries are inclusive');
 console.log('PASS: non-finite and negative prices are rejected');
+
+// Sanitization must not reorder or rewrite the caller's cached array.
+const unsortedInput = [
+  { time: sec - 2, price: 20 },
+  { time: sec - 1, price: 30 },
+  { time: sec - 2, price: 21 }
+];
+const originalInput = JSON.stringify(unsortedInput);
+const sortedOutput = sanitize(unsortedInput, now);
+assert.equal(JSON.stringify(sortedOutput.map(x => [x.time, x.price])), JSON.stringify([
+  [sec - 2, 20], [sec - 2, 21], [sec - 1, 30]
+]));
+assert.equal(JSON.stringify(unsortedInput), originalInput);
+console.log('PASS: chronological sort is stable and does not mutate input');
