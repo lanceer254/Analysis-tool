@@ -80,3 +80,29 @@ assert.equal(JSON.stringify(sortedOutput.map(x => [x.time, x.price])), JSON.stri
 ]));
 assert.equal(JSON.stringify(unsortedInput), originalInput);
 console.log('PASS: chronological sort is stable and does not mutate input');
+ 
+// Sanitization should be idempotent: reprocessing a clean cache must not
+// change its contents or introduce/drop observations.
+let seed = 0x51a7;
+const random = () => {
+  seed = (seed * 1664525 + 1013904223) >>> 0;
+  return seed / 0x100000000;
+};
+const generated = [];
+for (let i = 0; i < 800; i++) {
+  const time = sec - Math.floor(random() * 2400);
+  const price = 50 + Math.floor(random() * 25);
+  generated.push({ time, price });
+  if (i % 7 === 0) generated.push({ time, price });
+}
+generated.push({ time: sec - 1, price: NaN });
+const cleanOnce = sanitize(generated, now);
+const cleanTwice = sanitize(cleanOnce, now);
+assert.equal(JSON.stringify(cleanTwice), JSON.stringify(cleanOnce));
+for (let i = 0; i < cleanOnce.length; i++) {
+  assert.ok(Number.isFinite(cleanOnce[i].time) && Number.isFinite(cleanOnce[i].price) && cleanOnce[i].price > 0);
+  if (i > 0) assert.ok(cleanOnce[i - 1].time <= cleanOnce[i].time, 'sanitized ticks should be chronological');
+}
+const uniqueKeys = new Set(cleanOnce.map(x => x.time + '|' + x.price));
+assert.equal(uniqueKeys.size, cleanOnce.length, 'sanitized ticks should contain no duplicate timestamp-price pairs');
+console.log('PASS: deterministic generated data remains valid, unique, chronological and idempotent');
