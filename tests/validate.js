@@ -106,3 +106,17 @@ for (let i = 0; i < cleanOnce.length; i++) {
 const uniqueKeys = new Set(cleanOnce.map(x => x.time + '|' + x.price));
 assert.equal(uniqueKeys.size, cleanOnce.length, 'sanitized ticks should contain no duplicate timestamp-price pairs');
 console.log('PASS: deterministic generated data remains valid, unique, chronological and idempotent');
+
+// Cache records must use finite numeric fields, not coercible strings or primitives.
+const malformedRecords = sanitize([
+  null,
+  undefined,
+  "not-a-tick",
+  { time: String(sec - 1), price: 16 },
+  { time: sec - 1, price: "16" },
+  { time: sec - 1, price: 16 }
+], now);
+assert.equal(JSON.stringify(malformedRecords.map(x => [x.time, x.price])), JSON.stringify([
+  [sec - 1, 16]
+]));
+console.log('PASS: malformed records and numeric strings are rejected without coercion');
