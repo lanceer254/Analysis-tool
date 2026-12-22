@@ -120,3 +120,15 @@ assert.equal(JSON.stringify(malformedRecords.map(x => [x.time, x.price])), JSON.
   [sec - 1, 16]
 ]));
 console.log('PASS: malformed records and numeric strings are rejected without coercion');
+// Frozen inputs make accidental in-place sorting or record mutation fail loudly.
+const frozenInput = Object.freeze([
+  Object.freeze({ time: sec - 3, price: 40 }),
+  Object.freeze({ time: sec - 1, price: 42 }),
+  Object.freeze({ time: sec - 2, price: 41 })
+]);
+const frozenOutput = sanitize(frozenInput, now);
+assert.equal(JSON.stringify(frozenOutput.map(x => [x.time, x.price])), JSON.stringify([
+  [sec - 3, 40], [sec - 2, 41], [sec - 1, 42]
+]));
+assert.equal(frozenInput[0].price, 40);
+console.log('PASS: frozen cached records are accepted without mutation');
