@@ -132,3 +132,11 @@ assert.equal(JSON.stringify(frozenOutput.map(x => [x.time, x.price])), JSON.stri
 ]));
 assert.equal(frozenInput[0].price, 40);
 console.log('PASS: frozen cached records are accepted without mutation');
+
+// Sanitized observations are detached snapshots, not aliases of cached input records.
+const sourceRecord = { time: sec - 4, price: 55 };
+const detached = sanitize([sourceRecord], now);
+assert.notEqual(detached[0], sourceRecord);
+detached[0].price = 99;
+assert.equal(sourceRecord.price, 55, 'editing sanitized output must not mutate source cache records');
+console.log('PASS: sanitized records are detached from source objects');
