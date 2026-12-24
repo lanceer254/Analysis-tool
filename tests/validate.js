@@ -140,3 +140,28 @@ assert.notEqual(detached[0], sourceRecord);
 detached[0].price = 99;
 assert.equal(sourceRecord.price, 55, 'editing sanitized output must not mutate source cache records');
 console.log('PASS: sanitized records are detached from source objects');
+
+// Live-feed ingestion guard: exercise freshness, clock-skew, ordering and replay rules.
+const liveGuardLine = script.split('\n').find(line => line.startsWith('function shouldAcceptLiveTick('));
+assert.ok(liveGuardLine, 'live tick acceptance guard should be present');
+const shouldAcceptLiveTick = vm.runInNewContext(
+  '(' + liveGuardLine.replace(/^function shouldAcceptLiveTick/, 'function ') + ')'
+);
+const liveNow = now / 1000;
+assert.equal(shouldAcceptLiveTick({ history: [] }, 10, liveNow, liveNow), true);
+assert.equal(shouldAcceptLiveTick({ history: [] }, 10, liveNow - 86400, liveNow), true);
+assert.equal(shouldAcceptLiveTick({ history: [] }, 10, liveNow - 86401, liveNow), false);
+assert.equal(shouldAcceptLiveTick({ history: [] }, 10, liveNow + 60, liveNow), true);
+assert.equal(shouldAcceptLiveTick({ history: [] }, 10, liveNow + 60.001, liveNow), false);
+const latestTick = { history: [{ time: liveNow - 10, price: 100 }] };
+assert.equal(shouldAcceptLiveTick(latestTick, 101, liveNow - 10, liveNow), true,
+  'a different quote at the same epoch is valid');
+assert.equal(shouldAcceptLiveTick(latestTick, 100, liveNow - 10, liveNow), false,
+  'an exact replay is rejected');
+assert.equal(shouldAcceptLiveTick(latestTick, 101, liveNow - 11, liveNow), false,
+  'out-of-order ticks are rejected');
+for (const badPrice of [0, -1, NaN, Infinity]) {
+  assert.equal(shouldAcceptLiveTick({ history: [] }, badPrice, liveNow, liveNow), false);
+}
+assert.equal(shouldAcceptLiveTick({ history: [] }, 10, NaN, liveNow), false);
+console.log('PASS: live tick freshness, skew, ordering, replay and price guards');
