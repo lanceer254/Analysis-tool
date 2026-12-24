@@ -142,10 +142,10 @@ assert.equal(sourceRecord.price, 55, 'editing sanitized output must not mutate s
 console.log('PASS: sanitized records are detached from source objects');
 
 // Live-feed ingestion guard: exercise freshness, clock-skew, ordering and replay rules.
-const liveGuardLine = script.split('\n').find(line => line.startsWith('function shouldAcceptLiveTick('));
-assert.ok(liveGuardLine, 'live tick acceptance guard should be present');
+const liveGuardMatch = script.match(/function shouldAcceptLiveTick\([\s\S]*?\n\}/);
+assert.ok(liveGuardMatch, 'live tick acceptance guard should be present');
 const shouldAcceptLiveTick = vm.runInNewContext(
-  '(' + liveGuardLine.replace(/^function shouldAcceptLiveTick/, 'function ') + ')'
+  '(' + liveGuardMatch[0].replace(/^function shouldAcceptLiveTick/, 'function ') + ')'
 );
 const liveNow = now / 1000;
 assert.equal(shouldAcceptLiveTick({ history: [] }, 10, liveNow, liveNow), true);
