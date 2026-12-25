@@ -141,6 +141,23 @@ detached[0].price = 99;
 assert.equal(sourceRecord.price, 55, 'editing sanitized output must not mutate source cache records');
 console.log('PASS: sanitized records are detached from source objects');
 
+// Live payload parsing must reject missing/invalid source epochs instead of fabricating wall-clock timestamps.
+const parseLiveTickMatch = script.match(/function parseLiveTick\(t\)[\s\S]*?\n\}/);
+assert.ok(parseLiveTickMatch, 'live tick parser should be present');
+const parseLiveTick = vm.runInNewContext(
+  '(' + parseLiveTickMatch[0].replace(/^function parseLiveTick/, 'function ') + ')'
+);
+assert.deepEqual(JSON.parse(JSON.stringify(parseLiveTick({ quote: '12.5', epoch: 1800000000 }))),
+  { price: 12.5, time: 1800000000 });
+for (const malformed of [
+  { quote: 12.5 },
+  { quote: 12.5, epoch: null },
+  { quote: 12.5, epoch: 'not-a-time' },
+  { quote: 0, epoch: 1800000000 },
+  { quote: Infinity, epoch: 1800000000 }
+]) assert.equal(parseLiveTick(malformed), null);
+console.log('PASS: malformed live payloads cannot receive fabricated timestamps');
+
 // Live-feed ingestion guard: exercise freshness, clock-skew, ordering and replay rules.
 const liveGuardMatch = script.match(/function shouldAcceptLiveTick\([\s\S]*?\n\}/);
 assert.ok(liveGuardMatch, 'live tick acceptance guard should be present');
