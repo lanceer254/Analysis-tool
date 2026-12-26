@@ -281,10 +281,15 @@ function volumeFeatures(m){
  const recentAbs=d.slice(-5).reduce((sum,x)=>sum+Math.abs(x),0),priorAbs=d.slice(-20,-10).reduce((sum,x)=>sum+Math.abs(x),0);return{pressure:p5.v,pressure3:p3.v,pressure5:p5.v,pressure10:p10.v,move3:m3,move5:m5,move10:m10,recentMove:m5,recentAbs,priorAbs,flow:p5.v/5,z3:m3/(scale*Math.sqrt(3)),z5:m5/(scale*Math.sqrt(5)),z10:m10/(scale*Math.sqrt(10)),burst:activityNow/activityPrev,activityNow,activityPrev,typical,scale,active5:p5.active};
 }
 function updateMetrics(m){const f=volumeFeatures(m);$('activity-'+m.id).textContent=f?f.activityNow+' ticks / 5s':'—';$('trend-'+m.id).textContent=f?(f.pressure5>0?'UP '+Math.round(f.pressure5*100)+'%':f.pressure5<0?'DOWN '+Math.round(-f.pressure5*100)+'%':'Balanced'):'Building sample';}
+function isValidCandle(c){
+ if(!c||![c.time,c.open,c.high,c.low,c.close].every(Number.isFinite))return false;
+ if(c.time<=0||c.open<=0||c.high<=0||c.low<=0||c.close<=0)return false;
+ return c.high>=Math.max(c.open,c.close,c.low)&&c.low<=Math.min(c.open,c.close,c.high);
+}
 function onCandleHistory(d){
  const req=d.req_id||(d.echo_req&&d.echo_req.req_id),mId=state.candleHistoryRequests&&state.candleHistoryRequests[req];if(!mId)return;delete state.candleHistoryRequests[req];
  const m=state.markets[mId];if(!m)return;
- const incoming=(d.candles||[]).map(x=>({time:Number(x.epoch),open:Number(x.open),high:Number(x.high),low:Number(x.low),close:Number(x.close)})).filter(x=>[x.time,x.open,x.high,x.low,x.close].every(Number.isFinite));
+ const incoming=(d.candles||[]).map(x=>({time:Number(x.epoch),open:Number(x.open),high:Number(x.high),low:Number(x.low),close:Number(x.close)})).filter(isValidCandle);
  const live=m.candles||[],byMinute=new Map();incoming.concat(live).forEach(c=>byMinute.set(Math.floor(c.time/60)*60,c));m.candles=Array.from(byMinute.values()).sort((a,b)=>a.time-b.time).slice(-60);drawChart(m);
 }
 function updateLiveCandle(m,price,time){
