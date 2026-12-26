@@ -158,6 +158,22 @@ for (const malformed of [
 ]) assert.equal(parseLiveTick(malformed), null);
 console.log('PASS: malformed live payloads cannot receive fabricated timestamps');
 
+// OHLC candle integrity: reject impossible ranges and non-positive/non-finite values.
+const candleMatch = script.match(/function isValidCandle\\(c\\)[\\s\\S]*?\\n\\}/);
+assert.ok(candleMatch, 'candle validator should be present');
+const isValidCandle = vm.runInNewContext(
+  '(' + candleMatch[0].replace(/^function isValidCandle/, 'function ') + ')'
+);
+assert.equal(isValidCandle({ time: 100, open: 10, high: 13, low: 9, close: 12 }), true);
+for (const malformedCandle of [
+  { time: 100, open: 10, high: 9, low: 8, close: 9 },
+  { time: 100, open: 10, high: 12, low: 11, close: 11.5 },
+  { time: 100, open: 0, high: 12, low: 0, close: 11 },
+  { time: 100, open: 10, high: Infinity, low: 9, close: 11 },
+  { time: 0, open: 10, high: 12, low: 9, close: 11 }
+]) assert.equal(isValidCandle(malformedCandle), false);
+console.log('PASS: malformed and impossible OHLC candles are rejected');
+
 // Live-feed ingestion guard: exercise freshness, clock-skew, ordering and replay rules.
 const liveGuardMatch = script.match(/function shouldAcceptLiveTick\([\s\S]*?\n\}/);
 assert.ok(liveGuardMatch, 'live tick acceptance guard should be present');
