@@ -159,7 +159,7 @@ for (const malformed of [
 console.log('PASS: malformed live payloads cannot receive fabricated timestamps');
 
 // OHLC candle integrity: reject impossible ranges and non-positive/non-finite values.
-const candleMatch = script.match(/function isValidCandle\\(c\\)[\\s\\S]*?\\n\\}/);
+const candleMatch = script.match(/function isValidCandle\(c\)[\s\S]*?\n\}/);
 assert.ok(candleMatch, 'candle validator should be present');
 const isValidCandle = vm.runInNewContext(
   '(' + candleMatch[0].replace(/^function isValidCandle/, 'function ') + ')'
