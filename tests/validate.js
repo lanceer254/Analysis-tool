@@ -174,6 +174,30 @@ for (const malformedCandle of [
 ]) assert.equal(isValidCandle(malformedCandle), false);
 console.log('PASS: malformed and impossible OHLC candles are rejected');
 
+// Candle-history payloads can be absent or contain null/non-object entries.
+// Normalize defensively before mapping fields so malformed records cannot throw.
+const normalizeMatch = script.match(/function normalizeCandleHistory\\(input\\)[\\s\\S]*?\\n\\}/);
+assert.ok(normalizeMatch, 'candle history normalizer should be present');
+const normalizeCandleHistory = vm.runInNewContext(
+  '(' + normalizeMatch[0].replace(/^function normalizeCandleHistory/, 'function ') + ')',
+  { isValidCandle }
+);
+assert.deepEqual(JSON.parse(JSON.stringify(normalizeCandleHistory([
+  null,
+  'bad candle',
+  42,
+  { epoch: 100, open: 10, high: 12, low: 9, close: 11 },
+  { epoch: 101, open: 10, high: 9, low: 8, close: 9 },
+  { epoch: 102, open: 10, high: 13, low: 9, close: 12 }
+]))), [
+  { time: 100, open: 10, high: 12, low: 9, close: 11 },
+  { time: 102, open: 10, high: 13, low: 9, close: 12 }
+]);
+assert.deepEqual(JSON.parse(JSON.stringify(normalizeCandleHistory(null))), []);
+assert.deepEqual(JSON.parse(JSON.stringify(normalizeCandleHistory({ candles: [] }))), []);
+console.log('PASS: malformed candle-history payloads are safely normalized');
+
+
 // Live-feed ingestion guard: exercise freshness, clock-skew, ordering and replay rules.
 const liveGuardMatch = script.match(/function shouldAcceptLiveTick\([\s\S]*?\n\}/);
 assert.ok(liveGuardMatch, 'live tick acceptance guard should be present');
