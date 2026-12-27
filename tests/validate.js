@@ -176,7 +176,7 @@ console.log('PASS: malformed and impossible OHLC candles are rejected');
 
 // Candle-history payloads can be absent or contain null/non-object entries.
 // Normalize defensively before mapping fields so malformed records cannot throw.
-const normalizeMatch = script.match(/function normalizeCandleHistory\\(input\\)[\\s\\S]*?\\n\\}/);
+const normalizeMatch = script.match(/function normalizeCandleHistory\(input\)[\s\S]*?\n\}/);
 assert.ok(normalizeMatch, 'candle history normalizer should be present');
 const normalizeCandleHistory = vm.runInNewContext(
   '(' + normalizeMatch[0].replace(/^function normalizeCandleHistory/, 'function ') + ')',
