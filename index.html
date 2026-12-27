@@ -286,10 +286,13 @@ function isValidCandle(c){
  if(c.time<=0||c.open<=0||c.high<=0||c.low<=0||c.close<=0)return false;
  return c.high>=Math.max(c.open,c.close,c.low)&&c.low<=Math.min(c.open,c.close,c.high);
 }
+function normalizeCandleHistory(input){
+ return (Array.isArray(input)?input:[]).filter(c=>c&&typeof c==='object').map(x=>({time:Number(x.epoch),open:Number(x.open),high:Number(x.high),low:Number(x.low),close:Number(x.close)})).filter(isValidCandle);
+}
 function onCandleHistory(d){
  const req=d.req_id||(d.echo_req&&d.echo_req.req_id),mId=state.candleHistoryRequests&&state.candleHistoryRequests[req];if(!mId)return;delete state.candleHistoryRequests[req];
  const m=state.markets[mId];if(!m)return;
- const incoming=(d.candles||[]).map(x=>({time:Number(x.epoch),open:Number(x.open),high:Number(x.high),low:Number(x.low),close:Number(x.close)})).filter(isValidCandle);
+ const incoming=normalizeCandleHistory(d.candles);
  const live=m.candles||[],byMinute=new Map();incoming.concat(live).forEach(c=>byMinute.set(Math.floor(c.time/60)*60,c));m.candles=Array.from(byMinute.values()).sort((a,b)=>a.time-b.time).slice(-60);drawChart(m);
 }
 function updateLiveCandle(m,price,time){
