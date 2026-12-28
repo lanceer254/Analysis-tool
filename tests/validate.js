@@ -170,7 +170,8 @@ for (const malformedCandle of [
   { time: 100, open: 10, high: 12, low: 11, close: 11.5 },
   { time: 100, open: 0, high: 12, low: 0, close: 11 },
   { time: 100, open: 10, high: Infinity, low: 9, close: 11 },
-  { time: 0, open: 10, high: 12, low: 9, close: 11 }
+  { time: 0, open: 10, high: 12, low: 9, close: 11 },
+  { time: 100.5, open: 10, high: 12, low: 9, close: 11 }
 ]) assert.equal(isValidCandle(malformedCandle), false);
 console.log('PASS: malformed and impossible OHLC candles are rejected');
 
