@@ -283,7 +283,7 @@ function volumeFeatures(m){
 function updateMetrics(m){const f=volumeFeatures(m);$('activity-'+m.id).textContent=f?f.activityNow+' ticks / 5s':'—';$('trend-'+m.id).textContent=f?(f.pressure5>0?'UP '+Math.round(f.pressure5*100)+'%':f.pressure5<0?'DOWN '+Math.round(-f.pressure5*100)+'%':'Balanced'):'Building sample';}
 function isValidCandle(c){
  if(!c||![c.time,c.open,c.high,c.low,c.close].every(Number.isFinite))return false;
- if(c.time<=0||c.open<=0||c.high<=0||c.low<=0||c.close<=0)return false;
+ if(!Number.isInteger(c.time)||c.time<=0||c.open<=0||c.high<=0||c.low<=0||c.close<=0)return false;
  return c.high>=Math.max(c.open,c.close,c.low)&&c.low<=Math.min(c.open,c.close,c.high);
 }
 function normalizeCandleHistory(input){
