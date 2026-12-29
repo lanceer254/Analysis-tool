@@ -287,7 +287,13 @@ function isValidCandle(c){
  return c.high>=Math.max(c.open,c.close,c.low)&&c.low<=Math.min(c.open,c.close,c.high);
 }
 function normalizeCandleHistory(input){
- return (Array.isArray(input)?input:[]).filter(c=>c&&typeof c==='object').map(x=>({time:Number(x.epoch),open:Number(x.open),high:Number(x.high),low:Number(x.low),close:Number(x.close)})).filter(isValidCandle);
+ const byTime=new Map();
+ (Array.isArray(input)?input:[]).forEach(x=>{
+  if(!x||typeof x!=='object')return;
+  const candle={time:Number(x.epoch),open:Number(x.open),high:Number(x.high),low:Number(x.low),close:Number(x.close)};
+  if(isValidCandle(candle))byTime.set(candle.time,candle);
+ });
+ return Array.from(byTime.values()).sort((a,b)=>a.time-b.time);
 }
 function onCandleHistory(d){
  const req=d.req_id||(d.echo_req&&d.echo_req.req_id),mId=state.candleHistoryRequests&&state.candleHistoryRequests[req];if(!mId)return;delete state.candleHistoryRequests[req];

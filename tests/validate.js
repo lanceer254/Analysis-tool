@@ -223,3 +223,18 @@ for (const badPrice of [0, -1, NaN, Infinity]) {
 }
 assert.equal(shouldAcceptLiveTick({ history: [] }, 10, NaN, liveNow), false);
 console.log('PASS: live tick freshness, skew, ordering, replay and price guards');
+
+// Candle-history normalization must be chronological and deterministic when the
+// upstream payload repeats an epoch. The final valid record for that epoch wins.
+const normalizedDuplicates = normalizeCandleHistory([
+  { epoch: 102, open: 10, high: 12, low: 9, close: 11 },
+  { epoch: 100, open: 8, high: 10, low: 7, close: 9 },
+  { epoch: 102, open: 11, high: 13, low: 10, close: 12 },
+  { epoch: 101, open: 9, high: 11, low: 8, close: 10 }
+]);
+assert.deepEqual(JSON.parse(JSON.stringify(normalizedDuplicates)), [
+  { time: 100, open: 8, high: 10, low: 7, close: 9 },
+  { time: 101, open: 9, high: 11, low: 8, close: 10 },
+  { time: 102, open: 11, high: 13, low: 10, close: 12 }
+]);
+console.log('PASS: candle history is sorted and duplicate epochs resolve deterministically');
