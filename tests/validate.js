@@ -238,3 +238,16 @@ assert.deepEqual(JSON.parse(JSON.stringify(normalizedDuplicates)), [
   { time: 102, open: 11, high: 13, low: 10, close: 12 }
 ]);
 console.log('PASS: candle history is sorted and duplicate epochs resolve deterministically');
+
+// Candle normalization must not mutate upstream API records, including frozen records.
+const frozenCandles = Object.freeze([
+  Object.freeze({ epoch: 202, open: 12, high: 14, low: 11, close: 13 }),
+  Object.freeze({ epoch: 200, open: 10, high: 12, low: 9, close: 11 }),
+  Object.freeze({ epoch: 201, open: 11, high: 13, low: 10, close: 12 })
+]);
+const frozenCandleSnapshot = JSON.stringify(frozenCandles);
+const normalizedFrozenCandles = normalizeCandleHistory(frozenCandles);
+assert.equal(JSON.stringify(frozenCandles), frozenCandleSnapshot,
+  'normalizing candle history must not mutate upstream records');
+assert.deepEqual(JSON.parse(JSON.stringify(normalizedFrozenCandles.map(c => c.time))), [200, 201, 202]);
+console.log('PASS: candle normalization preserves frozen source records');
