@@ -196,7 +196,18 @@ assert.deepEqual(JSON.parse(JSON.stringify(normalizeCandleHistory([
 ]);
 assert.deepEqual(JSON.parse(JSON.stringify(normalizeCandleHistory(null))), []);
 assert.deepEqual(JSON.parse(JSON.stringify(normalizeCandleHistory({ candles: [] }))), []);
-console.log('PASS: malformed candle-history payloads are safely normalized');
+const coercibleCandles = normalizeCandleHistory([
+  { epoch: '103', open: 10, high: 12, low: 9, close: 11 },
+  { epoch: 104, open: '10', high: 12, low: 9, close: 11 },
+  { epoch: 105, open: 10, high: 12, low: 9, close: 11 },
+  { epoch: 106, open: null, high: 12, low: 9, close: 11 },
+  { epoch: 107, open: 10, high: 12, low: 9, close: 11 }
+]);
+assert.deepEqual(JSON.parse(JSON.stringify(coercibleCandles)), [
+  { time: 105, open: 10, high: 12, low: 9, close: 11 },
+  { time: 107, open: 10, high: 12, low: 9, close: 11 }
+]);
+console.log('PASS: candle normalizer rejects string, null and coercible numeric fields');
 
 
 // Live-feed ingestion guard: exercise freshness, clock-skew, ordering and replay rules.
