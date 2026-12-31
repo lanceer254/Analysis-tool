@@ -290,7 +290,9 @@ function normalizeCandleHistory(input){
  const byTime=new Map();
  (Array.isArray(input)?input:[]).forEach(x=>{
   if(!x||typeof x!=='object')return;
-  const candle={time:Number(x.epoch),open:Number(x.open),high:Number(x.high),low:Number(x.low),close:Number(x.close)};
+  // Deriv candle fields are numeric; reject coercible strings/null rather than silently repairing malformed payloads.
+  if(!['epoch','open','high','low','close'].every(k=>typeof x[k]==='number'&&Number.isFinite(x[k])))return;
+  const candle={time:x.epoch,open:x.open,high:x.high,low:x.low,close:x.close};
   if(isValidCandle(candle))byTime.set(candle.time,candle);
  });
  return Array.from(byTime.values()).sort((a,b)=>a.time-b.time);
