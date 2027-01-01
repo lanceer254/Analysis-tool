@@ -262,3 +262,23 @@ assert.equal(JSON.stringify(frozenCandles), frozenCandleSnapshot,
   'normalizing candle history must not mutate upstream records');
 assert.deepEqual(JSON.parse(JSON.stringify(normalizedFrozenCandles.map(c => c.time))), [200, 201, 202]);
 console.log('PASS: candle normalization preserves frozen source records');
+
+// Candle normalization is idempotent, and a later malformed duplicate must not
+// erase the last valid candle retained for that timestamp.
+const idempotentInput = [
+  { epoch: 302, open: 12, high: 14, low: 11, close: 13 },
+  { epoch: 300, open: 10, high: 12, low: 9, close: 11 },
+  { epoch: 302, open: 13, high: 15, low: 12, close: 14 },
+  { epoch: 302, open: 13, high: 12, low: 11, close: 14 }
+];
+const normalizedOnce = normalizeCandleHistory(idempotentInput);
+const normalizedTwice = normalizeCandleHistory(normalizedOnce.map(c => ({
+  epoch: c.time, open: c.open, high: c.high, low: c.low, close: c.close
+})));
+assert.deepEqual(JSON.parse(JSON.stringify(normalizedTwice)),
+  JSON.parse(JSON.stringify(normalizedOnce)));
+assert.deepEqual(JSON.parse(JSON.stringify(normalizedOnce)), [
+  { time: 300, open: 10, high: 12, low: 9, close: 11 },
+  { time: 302, open: 13, high: 15, low: 12, close: 14 }
+]);
+console.log('PASS: candle normalization is idempotent and malformed duplicates cannot erase valid data');
