@@ -282,3 +282,22 @@ assert.deepEqual(JSON.parse(JSON.stringify(normalizedOnce)), [
   { time: 302, open: 13, high: 15, low: 12, close: 14 }
 ]);
 console.log('PASS: candle normalization is idempotent and malformed duplicates cannot erase valid data');
+
+// Request IDs are one-shot: completed responses must be removed from their
+// registry so duplicate/late responses are ignored and pending maps stay bounded.
+const requestHelperMatch = script.match(/function takePendingRequest\(registry,req\)[\s\S]*?\n\}/);
+assert.ok(requestHelperMatch, 'one-shot request registry helper should be present');
+const takePendingRequest = vm.runInNewContext(
+  '(' + requestHelperMatch[0].replace(/^function takePendingRequest/, 'function ') + ')'
+);
+const pendingRequests = { 41: 'market-a', 42: 'market-b' };
+assert.equal(takePendingRequest(pendingRequests, 41), 'market-a');
+assert.equal(Object.prototype.hasOwnProperty.call(pendingRequests, 41), false);
+assert.equal(takePendingRequest(pendingRequests, 41), null,
+  'a duplicate response must not consume the same request twice');
+assert.equal(takePendingRequest(pendingRequests, 99), null,
+  'unknown request IDs must be ignored');
+assert.deepEqual(JSON.parse(JSON.stringify(pendingRequests)), { 42: 'market-b' });
+const emptyRequests = {};
+assert.equal(takePendingRequest(emptyRequests, 1), null);
+console.log('PASS: market-data request IDs are consumed once and duplicate responses are ignored');
