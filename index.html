@@ -171,13 +171,13 @@ function applyWarmupHistory(m,rows){
  if(m.history.length){m.last=m.history[m.history.length-1].price;$('sample-'+m.id).textContent=Math.min(m.history.length,5000)+' / 5,000';$('price-'+m.id).textContent=fmt(m.last);updateMetrics(m);drawChart(m);$('reason-'+m.id).textContent='Historical warm-up merged with live ticks';buildTrendMemory(m);cacheTickHistory(m);}
 }
 function onHistory(d){
- const req=d.req_id||(d.echo_req&&d.echo_req.req_id),mId=state.historyRequests&&state.historyRequests[req];if(!mId)return;delete state.historyRequests[req];
+ const req=d.req_id||(d.echo_req&&d.echo_req.req_id),mId=takePendingRequest(state.historyRequests,req);if(!mId)return;
  const m=state.markets[mId],prices=d.history&&d.history.prices||[],times=d.history&&d.history.times||[],rows=prices.map((price,i)=>({price:Number(price),time:Number(times[i])})).filter(x=>Number.isFinite(x.price)&&Number.isFinite(x.time));
  if(rows.length){applyWarmupHistory(m,rows);return;}
  loadCachedHistory(m.symbol).then(cached=>{if(cached&&cached.length){applyWarmupHistory(m,cached);$('reason-'+m.id).textContent='API history unavailable · restored local tick cache';$('memoryStatus').textContent='Using local cached tick history for '+m.name;}else{$('memoryStatus').textContent='Historical warm-up failed for '+m.name+'; waiting for live ticks';}});
 }
 function onContracts(d){
- const req=d.req_id||(d.echo_req&&d.echo_req.req_id),mId=state.contractRequests[req];if(!mId)return;
+ const req=d.req_id||(d.echo_req&&d.echo_req.req_id),mId=takePendingRequest(state.contractRequests,req);if(!mId)return;
  const m=state.markets[mId],available=d.contracts_for&&Array.isArray(d.contracts_for.available)?d.contracts_for.available:[];
  const types=available.map(x=>x.contract_type);
  const supportsRiseFall=types.includes('UPORDOWN')||(types.includes('CALL')&&types.includes('PUT'));
@@ -297,8 +297,12 @@ function normalizeCandleHistory(input){
  });
  return Array.from(byTime.values()).sort((a,b)=>a.time-b.time);
 }
+function takePendingRequest(registry,req){
+ if(!registry||!Object.prototype.hasOwnProperty.call(registry,req))return null;
+ const id=registry[req];delete registry[req];return id;
+}
 function onCandleHistory(d){
- const req=d.req_id||(d.echo_req&&d.echo_req.req_id),mId=state.candleHistoryRequests&&state.candleHistoryRequests[req];if(!mId)return;delete state.candleHistoryRequests[req];
+ const req=d.req_id||(d.echo_req&&d.echo_req.req_id),mId=takePendingRequest(state.candleHistoryRequests,req);if(!mId)return;
  const m=state.markets[mId];if(!m)return;
  const incoming=normalizeCandleHistory(d.candles);
  const live=m.candles||[],byMinute=new Map();incoming.concat(live).forEach(c=>byMinute.set(Math.floor(c.time/60)*60,c));m.candles=Array.from(byMinute.values()).sort((a,b)=>a.time-b.time).slice(-60);drawChart(m);
